@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const user = await getFamilyUser();
   if (!user) return json({ error: '사진을 올리려면 로그인해 주세요.' }, 401);
   if (!checkOrigin(request)) return json({ error: '이 앱 안에서 다시 시도해 주세요.' }, 403);
-  if (env.DB && !env.BUCKET) return json({ error: '사진 저장 공간을 준비하고 있어요.' }, 503);
+  if (env.DB && !env.BUCKET) return json({ error: '이 사이트의 사진 저장소가 연결되지 않았어요. 모아집 운영 주소에서 다시 열어 주세요.', code: 'SITES_BUCKET_UNAVAILABLE' }, 503);
   if (!request.headers.get('content-type')?.startsWith('multipart/form-data')) return json({ error: '사진 파일을 선택해 주세요.' }, 415);
   try {
     const body = await boundedBody(request, MAX_IMAGE_BYTES + 65536);

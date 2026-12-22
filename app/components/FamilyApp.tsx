@@ -137,7 +137,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  </Modal>;
  if(account && !account.id && account.ready && !browsing) return <main className="ma-entry">
    <section className="ma-card">
-    <AccountPanel {...account} initial="login" onClose={()=>setBrowsing(true)}/>
+    <AccountPanel {...account} initial="login" onClose={()=>setBrowsing(true)} reloadAfterLogin={initialView==='family'&&initialSection==='settings'}/>
     <button className="ma-link ma-demo" onClick={()=>setBrowsing(true)}>예시 가족으로 체험하기<ChevronRight size={18}/></button>
    </section>
  </main>;
@@ -146,9 +146,9 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
     <img src="/art/logo.webp" width="68" height="68" alt="모아집"/>
     <h1>{account.username}님, 반가워요!</h1>
     {connection==='offline'?<><p>가족 기록을 불러오지 못했어요.</p><button className="ma-main" onClick={()=>load(true)}>다시 불러오기</button></>:<>
-     <p>우리집을 만들거나 가족이 보내 준 초대 코드로 참여해 보세요.</p>
+     <p>우리집을 만들거나 가족이 보내 준 초대 링크를 눌러 참여해 보세요.</p>
      <button className="ma-main" onClick={()=>setSheet({type:'start'})}>우리집 만들기</button>
-     <FamilyLink authorized={authorized} isDemo/>
+     <FamilyLink expectedUserId={account?.id} authorized={authorized} isDemo/>
     </>}
     <button className="ma-link" onClick={openAccount}>내 계정 · 로그아웃</button>
     {toast&&<p className="ma-error" role="alert">{toast}</p>}
@@ -184,7 +184,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  {tab==='wallet'&&<Wallet key={walletTab} initialTab={walletTab} onStartFamily={previewOnly?undefined:()=>setSheet({type:'start'})} onEarnAcorns={id=>{switched(id);navigate('promises')}} onSchedule={date=>{setCalendarStart(date);navigate('schedule')}} onAlbum={()=>navigate('family','album')} onSelectMember={switched} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>}
  {tab==='family'&&(familyTab==='home'?<FamilyDirectory state={state} active={active} onSelect={id=>{switched(id);navigate('today')}} onQuick={()=>setSheet({type:'quick'})} onNavigate={navigate} onInstall={()=>setSheet({type:'install'})}/>:<>
  {familyTab==='settings'&&account&&<button className="mj-connect" onClick={openAccount}><Users size={20}/>{account.username?'내 계정 · '+account.username:'로그인 · 회원가입'}</button>}
- {familyTab==='settings'&&!previewOnly&&<><FamilyLink authorized={authorized} isDemo={isDemo}/>{isDemo&&<button className="mj-do" onClick={()=>setSheet({type:'start'})}>우리 가족 시작하기</button>}</>}
+ {familyTab==='settings'&&!previewOnly&&<><FamilyLink expectedUserId={account?.id} authorized={authorized} isDemo={isDemo}/>{isDemo&&<button className="mj-do" onClick={()=>setSheet({type:'start'})}>우리 가족 시작하기</button>}</>}
  <Family key={familyTab} familyScope={scope.current} supabase={!!account} onSync={()=>load()} embedded onBack={()=>navigate('family')} initialTab={familyTab} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>
  </>)}
  {tab==='porch'&&<FrontDoor familyScope={account?.id?scope.current:undefined} previewOnly={previewOnly} state={state} activeMemberId={active} isDemo={isDemo} authorized={authorized} onStartFamily={()=>setSheet({type:'start'})} notify={notify}/>}
@@ -236,7 +236,7 @@ function EventModal({item,date,state,active,saving,onClose,onSave,onDelete}:{ite
 function StartModal({authorized,saving,onClose,onStart}:{authorized:boolean,saving:boolean,onClose:()=>void,onStart:(s:FamilyState)=>Promise<void>}){const [name,setName]=useState('우리 가족');const [members,setMembers]=useState(makeEmptyState().members);const [starter,setStarter]=useState(true);
  if(!authorized)return <Modal title="우리 가족의 모아집" subtitle="로그인하면 가족 이름을 정하고 기록을 저장할 수 있어요. 체험 기록은 따로 남지 않아요." onClose={onClose}>
    <a className="mj-do" href="/signin-with-chatgpt?return_to=%2F%3Fstart%3D1" target="_top">로그인하고 우리집 만들기<ArrowRight size={17}/></a>
-   <a className="mj-join-instead" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Dfamily%26section%3Dsettings" target="_top">초대 코드가 있어요<ChevronRight size={16}/></a>
+   <a className="mj-join-instead" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Dfamily%26section%3Dsettings" target="_top">초대 링크가 있어요<ChevronRight size={16}/></a>
  </Modal>;
  return <Modal title="우리 가족의 모아집" subtitle="가족 이름을 정하고, 각자의 자리를 만들어 주세요." onClose={onClose}><form onSubmit={e=>{e.preventDefault();const next=makeEmptyState(name.trim());next.members=members.map(m=>({...m,name:m.name.trim()}));if(starter){
  const adults=members.filter(m=>m.role==='adult');

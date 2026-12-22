@@ -113,3 +113,46 @@ test('expiry, validation and invitation limit', async () => {
   await action(owner, 'invite', { label: '17번째' }, 409);
   assert.equal((await action(owner, 'list')).links.length, 16);
 });
+
+test('preview contains only the household name and server expiry, and never joins', async () => {
+  await saveFamily(await resolveFamily(owner), { family: { name: '다람쥐네' }, members: ['비공개'] }, 1);
+  const started = Date.now();
+  const { token, invitationId, expires, links } = await invite('초대 대상');
+  assert.equal(invitationId, links[0].id);
+  assert.equal(expires, links[0].expires);
+  assert.ok(expires >= started + 900000 - 1000 && expires <= Date.now() + 900000 + 1000);
+  const input = { code: token };
+  assert.equal((await action(owner, 'preview', input, 409)).code, 'OWN_INVITE');
+  assert.equal((await action(child, 'preview', { code: '' }, 400)).code, 'INVALID_INVITE');
+  for (const method of ['preview', 'join']) {
+    const wrong = await action(other, method, { ...input, expectedUserId: child }, 409);
+    assert.equal(wrong.code, 'ACCOUNT_CHANGED');
+  }
+  for (let i = 0; i < 2; i++) {
+    const preview = await familyAction(child, { action: 'preview', ...input, expectedUserId: child });
+    assert.match(preview.headers.get('cache-control'), /no-store/);
+    assert.deepEqual(await preview.json(), { familyName: '다람쥐네', expires });
+  }
+  assert.equal((await resolveFamily(child)).userId, child);
+  await action(owner, 'remove', { id: invitationId });
+  for (const method of ['preview', 'join']) {
+    assert.equal((await action(child, method, input, 409)).code, 'INVITE_UNAVAILABLE');
+  }
+  const fresh = await invite();
+  await query("UPDATE moajip.family_invitations SET expires = now() - interval '1 second'");
+  assert.equal((await action(child, 'preview', { code: fresh.token }, 409)).code, 'INVITE_UNAVAILABLE');
+});
+
+test('only one of two accounts can redeem a previewed link', async () => {
+  const { token: code } = await invite();
+  await Promise.all([child, other].map(actor => action(actor, 'preview', { code })));
+  const responses = await Promise.all([child, other].map(actor =>
+    familyAction(actor, { action: 'join', expectedUserId: actor, code })));
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+  const guest = responses[0].ok ? child : other;
+  const loser = guest === child ? other : child;
+  assert.equal((await resolveFamily(guest)).userId, owner);
+  assert.equal((await resolveFamily(loser)).userId, loser);
+  assert.equal((await action(guest, 'preview', { code }, 409)).code, 'ALREADY_JOINED');
+  assert.equal((await action(loser, 'preview', { code }, 409)).code, 'INVITE_UNAVAILABLE');
+});

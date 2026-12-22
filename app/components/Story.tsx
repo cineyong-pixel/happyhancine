@@ -5,7 +5,7 @@ import { ArrowUp, AudioLines, Brush, Camera, Check, ChevronLeft, ChevronRight, D
 import type { Member, Photo } from '../../lib/types';
 import type { PhotoStory, StoryData, StoryNote, StoryReaction } from '../../lib/story-schema';
 import { koreaDate, uid } from '../../lib/data';
-import { deleteUpload, directPhotoLimit, hasVoice, preparePhoto, saveUpload, type StoryConnection, type Upload } from '../../lib/story-upload';
+import { deleteUpload, hasVoice, preparePhoto, saveUpload, type StoryConnection, type Upload } from '../../lib/story-upload';
 import { Avatar } from './Common';
 import { PanelModal, type SecondaryProps } from './Wallet';
 import { Voice, Pen, Handwriting, removeVoice, soundUrl } from './StoryExtras';
@@ -108,7 +108,10 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
   const [confirm,setConfirm]=useState(false);
   const uploading=useRef(false);
   const pending=useRef<Upload|null>(null);
-  const [file,setFile]=useState<File|null>(null);
+  const [file,setFile]=useState<Blob|null>(null);
+  const [preparing,setPreparing]=useState(false);
+  const [photoHint,setPhotoHint]=useState('');
+  const [photoError,setPhotoError]=useState('');
   const [preview,setPreview]=useState('');
   const [busy,setBusy]=useState(false);
   const saving=useRef(false);
@@ -144,7 +147,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
     setId(id);setOrigin(from);go('photo');
   }
   function compose(existing?:Photo,fromLink=''){
-    pending.current=null;setEdit(!!existing); setFile(null);setDate(existing?.date||today);
+    pending.current=null;setEdit(!!existing); setFile(null);setPhotoError('');setPhotoHint('');setDate(existing?.date||today);
     setPin(existing?existing.id===cover?.id:true);setCaption(existing?.caption??'');
     setSticker((existing?annotation(existing)?.sticker:undefined)??'🧡');
     setLink(existing?annotation(existing)?.link??'':'');setActivityFilter('');
@@ -166,7 +169,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
     if(movie&&filtered.length===0)setMovie(false);
   },[movie,filtered.length]);
   function back(){
-    if(busy)return;
+    if(busy||preparing)return;
     if(page==='home')onBack();
     else if(page==='write'){setFile(null);go(edit&&photo?'photo':origin);}
     else if(page==='photo')go(origin);
@@ -184,16 +187,26 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
   function patch(item:PhotoStory){
     return [...details.filter(v=>v.id!==item.id),item];
   }
-  function selectFile(e:React.ChangeEvent<HTMLInputElement>){
-    const f=e.currentTarget.files?.[0]; if(!f)return;
+  async function selectFile(e:React.ChangeEvent<HTMLInputElement>){
+    const chosen=e.currentTarget.files?.[0];
+    if(!chosen||busy||preparing)return;
     e.currentTarget.value='';
-    if(!['image/jpeg','image/png','image/webp'].includes(f.type)){setError('JPG, PNG, WebP 사진을 골라 주세요.');return;}
-    if(!f.size||f.size>5*1024*1024){setError('사진 한 장의 크기는 5MB까지 가능해요.');return;}
-    pending.current=null;setFile(f);setError('');
+    pending.current=null;setFile(null);setPhotoError('');setError('');setPhotoHint('');
+    setPreparing(true);
+    try{
+      const ready=await preparePhoto(chosen,!!supabase&&!isDemo);
+      // Android document providers can revoke temporary file handles after selection.
+      setFile(ready instanceof File ? new Blob([await ready.arrayBuffer()],{type:ready.type}) : ready);
+      if(ready.size!==chosen.size)setPhotoHint('사진을 앨범에 맞게 바꿨어요. 기기의 원본은 그대로예요.');
+    }catch(err){
+      setPhotoError(err instanceof Error&&err.name==='Error'&&err.message||'사진을 열지 못했어요. 갤러리에서 다시 골라 주세요.');
+    }finally{
+      setPreparing(false);
+    }
   }
   async function submit(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();
-    if(busy||saving.current||uploading.current)return;
+    if(busy||preparing||saving.current||uploading.current)return;
     if(!edit&&!file){setError('사진을 먼저 골라 주세요.');return;}
     if(!edit&&photos.length>=1000){setError('사진이 1,000장 모였어요. 앨범을 먼저 정리해 주세요.');return;}
     if(edit&&!photo){setError('사진이 삭제되었어요. 앨범으로 돌아가 주세요.');return;}
@@ -217,7 +230,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
         const sample={id:uid(),url};
         if(await attach(sample))saved=sample;
       }else if(file){
-        saved=await saveUpload('photos',await preparePhoto(file,supabase),pending,connection,attach);
+        saved=await saveUpload('photos',file,pending,connection,attach);
       }
       if(saved){
         setFile(null);show(saved.id,origin);
@@ -264,7 +277,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
   const h1=page==='write'?edit?'이야기 수정':'사진 담기':page==='collection'?'추억 앨범':page==='guest'?'우리 가족':'우리 가족 이야기';
   return <div className="st-book">
     <header className="st-header">
-      <button aria-label="뒤로 가기" onClick={back} disabled={busy}><ChevronLeft size={28}/></button>
+      <button aria-label="뒤로 가기" onClick={back} disabled={busy||preparing}><ChevronLeft size={28}/></button>
       <h2>{h1}</h2>
       {page==='photo'&&photo?<button aria-label="사진 관리" onClick={()=>setPanel('actions')}><Ellipsis/></button>:<button aria-label="앨범 공개 범위" onClick={()=>setPanel('privacy')}><LockKeyhole size={21}/></button>}
     </header>
@@ -309,12 +322,14 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
     {page==='write' && <form onSubmit={submit} className="st-spread st-write">
       <div className="st-left">
         <label className="st-image-field">
-          {preview || (edit&&photo) ? <>
-            <img src={preview||photo?.url} alt="올릴 사진"/>
+          {preparing?<div role="status"><Camera size={32}/><b>사진을 준비하고 있어요…</b></div>:preview || (edit&&photo) ? <>
+            <img src={preview||photo?.url} alt="올릴 사진" onError={()=>{if(!edit){setFile(null);setPhotoError('사진을 열지 못했어요. 다른 사진을 골라 주세요.')}}}/>
             {!edit&&<span><ImagePlus size={17}/>사진 변경</span>}
-          </>:<div><div className="st-camera"><Camera size={35}/></div><b>사진 고르기</b><small>JPG, PNG, WebP · 최대 5MB</small></div>}
-          {!edit&&<input disabled={busy} type="file" name="photo" aria-label="사진 고르기" accept="image/jpeg,image/png,image/webp" onChange={selectFile}/>}
+          </>:<div><div className="st-camera"><Camera size={35}/></div><b>사진 고르기</b><small>최대 30MB · 큰 사진은 자동으로 줄여요</small></div>}
+          {!edit&&<input disabled={busy||preparing} type="file" name="photo" aria-label="사진 고르기" accept="image/*" onChange={selectFile}/>}
         </label>
+        {photoError&&<p role="alert" className="st-error">{photoError}</p>}
+        {photoHint&&<p role="status" className="st-hint">{photoHint}</p>}
         <label className="st-caption"><input disabled={busy} aria-label="사진 설명" value={caption} onChange={e=>setCaption(e.target.value)} placeholder="어떤 순간이었나요?" maxLength={500}/><Pencil size={19}/></label>
       </div>
       <div className="st-form">
@@ -333,9 +348,8 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
           <b>거실 액자에 걸기</b><span className="st-switch"/>
         </button>
         <p className="st-hint"><LockKeyhole size={16}/>{isDemo?'예시 사진은 이 화면에서만 볼 수 있어요.':'우리 가족만 볼 수 있어요.'}</p>
-        {!isDemo&&supabase&&file&&file.size>directPhotoLimit&&<p className="st-hint">4MB를 넘는 사진은 용량을 줄여서 저장해요.</p>}
         {error&&<p role="alert" className="st-error">{error}</p>}
-        <button className="st-primary" disabled={busy} type="submit"><Check/>{busy?'저장하는 중…':edit?'수정한 이야기 저장':'이야기 올리기'}</button>
+        <button className="st-primary" disabled={busy||preparing||(!edit&&!file)} type="submit"><Check/>{preparing?'사진 준비 중…':busy?'저장하는 중…':edit?'수정한 이야기 저장':'이야기 올리기'}</button>
       </div>
     </form>}
     {page==='photo' && photo && <div className="st-spread st-detail">

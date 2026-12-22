@@ -12,6 +12,7 @@ type Props = {
   smsReady: boolean;
   ready: boolean;
   onClose: () => void;
+  reloadAfterLogin?: boolean;
 };
 
 type Step = Props['initial'] | 'link' | 'verifyLink' | 'verifyRecover' | 'found' | 'reset';
@@ -49,7 +50,7 @@ function PasswordField({ label, fresh = false }: { label: string; fresh?: boolea
   );
 }
 
-export default function AccountPanel({ initial, username, phoneLinked, smsReady, ready, onClose }: Props) {
+export default function AccountPanel({ initial, username, phoneLinked, smsReady, ready, onClose, reloadAfterLogin }: Props) {
   const [step, setStep] = useState<Step>(initial);
   const [loginId, setLoginId] = useState('');
   const [phone, setPhone] = useState('');
@@ -135,7 +136,8 @@ export default function AccountPanel({ initial, username, phoneLinked, smsReady,
       if (isAuth || step==='account' || step==='reset' || step==='verifyLink') {
         try { localStorage.setItem('moa.session.changed', String(Date.now())); } catch {}
       }
-      if (isAuth) window.location.replace('/');
+      if (isAuth && reloadAfterLogin) window.location.reload();
+      else if (isAuth) window.location.replace('/');
       else if (step === 'account') window.location.replace('/');
       else if (isSending) {
         setPhone(number);

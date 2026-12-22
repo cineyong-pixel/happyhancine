@@ -41,6 +41,9 @@ export async function PUT(request: Request) {
       ? await (await import('@/lib/account-family')).saveFamily(user, state, version)
       : await saveSitesFamily(env.DB, user.userId, JSON.stringify(state), version);
     if (!saved) return json({ error: '다른 창에서 가족 기록이 바뀌었어요. 새로고침 후 다시 시도해 주세요.', code: 'VERSION_CONFLICT' }, 409);
+    if (!env.DB && process.env.MOAJIP_STORAGE_SECRET) {
+      await (await import('@/lib/family-media')).flushMediaDeletes();
+    }
     return json({ version: version + 1 });
   } catch (error) {
     if ((error as { code?: string })?.code === 'P1001') {

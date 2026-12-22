@@ -1,0 +1,25 @@
+.mi-invite,.mi-arrive{word-break:keep-all;overflow-wrap:anywhere;color:#30241e;font-size:16px;line-height:1.55}
+.mi-invite{margin-top:18px;text-align:left}
+.mi-invite p,.mi-arrive>p{font-size:15px;line-height:1.6;margin:10px 0 18px;color:#68574f}
+.mi-invite .mi-error{color:#ac2c18}
+.mi-invite .mj-do,.mi-secondary{margin:12px 0 0;min-height:52px;width:100%;font-size:17px;font-weight:800;display:flex;gap:8px;align-items:center;justify-content:center}
+.mi-secondary{background:#fff0e1;color:#913914;border-radius:17px}
+.mi-invite button:disabled{opacity:.54}
+.mi-invite details{border-top:1px solid #f0e6da;margin-top:16px}
+.mi-invite summary{padding:15px 1px;cursor:pointer;font-weight:750;font-size:15px}
+.mi-invite h3{font-size:18px;font-weight:800;line-height:1.4}
+.mi-invite .field{display:grid;font-weight:750;gap:7px}
+.mi-invite input{display:block;width:100%;min-width:0;padding:12px;background:white;border:1px solid #decfc2;border-radius:14px;min-height:48px;font-size:16px}
+.mi-invite .field input:focus{outline:2px solid #ee6840;outline-offset:1px}
+.mi-arrive,.mi-share{text-align:center}
+.mi-share>img,.mi-arrive>img{display:block;object-fit:contain;margin:0 auto 12px}
+.mi-arrive h1{font-size:25px;line-height:1.4;font-weight:850;letter-spacing:-.035em}
+.mi-arrive .ma-panel{text-align:left;border-top:1px solid #f1e8df;padding-top:16px}
+.mi-arrive>.ma-main{display:flex;align-items:center;justify-content:center;gap:8px}
+.mi-terms{margin:15px 0;background:#fff6e9;padding:14px 16px;border-radius:16px;font-size:15px;color:#735039}
+.mi-time{display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px;font-weight:700;color:#9b421e;margin:12px auto 16px}
+.mi-arrive>.ma-link,.mi-share>.ma-link{margin-top:9px;color:#665952}
+.mi-list{border-top:1px solid #f0e6da;padding-top:16px;margin-top:16px}
+.mi-person{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 0}
+.mi-person span{font-size:14px;color:#795a49}
+.mi-person button{border-radius:12px;background:#fff3eb;min-height:44px;font-size:14px;font-weight:750;color:#8d3715;padding:6px 11px}

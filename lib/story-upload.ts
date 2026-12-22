@@ -1,3 +1,4 @@
+import { imageType } from './api-utils';
 import type { FamilyState } from './types';
 import type { StoryData } from './story-schema';
 
@@ -59,6 +60,12 @@ export async function saveUpload(
   const result = await response.json().catch(() => null) as (Upload & { error?: string }) | null;
   if (!response.ok || !result?.id || !/^[a-zA-Z0-9_-]{1,80}$/.test(result.id) ||
       result.url !== '/api/' + kind + '/' + result.id) {
+    if (response.status === 503 && result?.error?.includes('준비하고 있어요')) {
+      throw Error('이전 버전의 사진 저장 화면이에요. 모아집을 새로고침하고 다시 골라 주세요.');
+    }
+    if (response.status === 413 && kind === 'photos') {
+      throw Error('사진 용량이 커서 올리지 못했어요. 더 작은 사진을 골라 주세요.');
+    }
     throw Error(result?.error || '파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
   pending.current = result;
@@ -67,36 +74,78 @@ export async function saveUpload(
   return saved ? result : null;
 }
 
-// Leave headroom for multipart framing in Vercel Functions. Smaller files,
-// demos and Sites uploads keep their original bytes.
+// Check the original before decoding it. The smaller output limit accounts for
+// multipart framing on Vercel. Other deployments still accept the full 5 MiB.
+export const maxPhotoInput = 30 * 1024 * 1024;
 export const directPhotoLimit = 4 * 1024 * 1024;
+const storedPhotoLimit = 5 * 1024 * 1024;
 
-export async function preparePhoto(file: File, compressLarge?: boolean): Promise<Blob> {
-  if (!compressLarge || file.size <= directPhotoLimit) return file;
-  const source = URL.createObjectURL(file);
+async function photoType(file: File) {
+  // Android document providers don't always supply a MIME type or extension.
+  const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+  const direct = imageType(head);
+  if (direct) return direct;
+  const brand = new TextDecoder().decode(head.subarray(4, 12));
+  if (/^ftyp(heic|heix|hevc|hevx|mif1|msf1|heim|heis)$/.test(brand)) return 'image/heic';
+  if (/^ftyp(avis|avif)$/.test(brand)) return 'image/avif';
+  throw Error('JPG, PNG, WebP 또는 이 기기에서 열리는 HEIC 사진을 골라 주세요.');
+}
+
+export async function preparePhoto(file: File, vercel = false): Promise<Blob> {
+  if (!file.size) throw Error('빈 파일이에요. 다른 사진을 골라 주세요.');
+  if (file.size > maxPhotoInput) throw Error('사진은 한 장에 30MB까지 고를 수 있어요.');
+  const type = await photoType(file);
+  const input = file.type === type ? file : file.slice(0, file.size, type);
+  const limit = vercel ? directPhotoLimit : storedPhotoLimit;
+  const convert = type === 'image/heic' || type === 'image/avif';
+  if (!convert && file.size <= limit) return input;
+
+  const source = URL.createObjectURL(input);
   const canvas = document.createElement('canvas');
+  let bitmap: ImageBitmap | undefined;
   try {
     const image = new Image();
-    image.src = source;
-    await image.decode();
+    // Read the oriented dimensions before allocating a full camera-size canvas.
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(Error());
+      image.src = source;
+    });
+    const width = image.naturalWidth, height = image.naturalHeight;
+    if (!width || !height) throw Error();
+    const scale = Math.min(1, 8192 / Math.max(width, height), Math.sqrt(16000000 / (width * height)));
+    const targetWidth = Math.max(1, Math.round(width * scale));
+    const targetHeight = Math.max(1, Math.round(height * scale));
+    if (scale < 1 && typeof createImageBitmap === 'function') {
+      try {
+        bitmap = await createImageBitmap(input, {
+          resizeWidth: targetWidth, resizeHeight: targetHeight, resizeQuality: 'high',
+        });
+      } catch {
+        // Some mobile browsers can display a photo without supporting bitmap resize.
+      }
+    }
     const context = canvas.getContext('2d');
     if (!context) throw Error();
-    const width = image.naturalWidth, height = image.naturalHeight;
-    // Bound memory on mobile. Try the full resolution first when possible.
-    const scale = Math.min(1, 8192 / Math.max(width, height), Math.sqrt(16000000 / (width * height)));
+    const mime = type === 'image/jpeg' || type === 'image/heic' ? 'image/jpeg' : 'image/webp';
     for (const [factor, quality] of [[1, .93], [1, .84], [.8, .9], [.6, .9], [.4, .9], [.25, .9]]) {
-      canvas.width = Math.max(1, Math.round(width * scale * factor));
-      canvas.height = Math.max(1, Math.round(height * scale * factor));
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const mime = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+      canvas.width = Math.max(1, Math.round(targetWidth * factor));
+      canvas.height = Math.max(1, Math.round(targetHeight * factor));
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(bitmap ?? image, 0, 0, canvas.width, canvas.height);
       // Browsers without WebP encoding support return PNG, retaining transparency.
       const output = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, mime, quality));
-      if (output?.size && output.size <= directPhotoLimit) return output;
+      if (output?.size && output.size <= limit) return output;
     }
     throw Error();
   } catch {
-    throw Error('사진 용량을 줄이지 못했어요. 4MB 이하의 사진으로 다시 시도해 주세요.');
+    if (convert) {
+      const format = type === 'image/heic' ? 'HEIC' : 'AVIF';
+      throw Error('이 브라우저에서 ' + format + ' 사진을 열지 못했어요. 갤러리에서 JPG로 저장한 뒤 다시 골라 주세요.');
+    }
+    throw Error('사진 용량을 줄이지 못했어요. ' + (vercel ? '4' : '5') + 'MB 이하의 사진으로 다시 시도해 주세요.');
   } finally {
+    bitmap?.close();
     canvas.width = canvas.height = 0;
     URL.revokeObjectURL(source);
   }
