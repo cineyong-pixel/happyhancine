@@ -1,6 +1,6 @@
 'use client';
 import {useState, type ReactNode} from 'react';
-import {CalendarDays,Check,ChevronLeft,ChevronRight,ClipboardCheck,Heart,Plus} from 'lucide-react';
+import {CalendarDays,Check,ChevronLeft,ChevronRight,ClipboardCheck,Heart,Plus,BookOpen,Target,ShieldCheck,Mail} from 'lucide-react';
 import type {FamilyState, Goal, Wish} from '@/lib/types';
 import {todayTasks} from '@/lib/data';
 import {wishTurn, type ActivityTask} from '@/lib/wishes';
@@ -10,8 +10,8 @@ import {Acorns,canCheck,isFinished,getPartner,TaskIcon} from './PromiseDetail';
 import RequestInbox from './RequestInbox';
 
 type Props = {
-  state: FamilyState; tasks: ActivityTask[]; today: string; active: string; mode: string;
-  onMode: (mode: string) => void; onAdd: () => void; onSchedule: () => void;
+  state: FamilyState; tasks: ActivityTask[]; today: string; active: string; mode: PromiseMode; calendar:ReactNode;
+  onMode: (mode: PromiseMode) => void; onAdd: () => void;
   renderTask?: (task: ActivityTask) => ReactNode; renderGoal: (goal: Goal) => ReactNode; renderWishes?: () => ReactNode;
   onDetail: (task:ActivityTask)=>void; onToggle:(task:ActivityTask)=>void; saving?:boolean;
   onAddWish:()=>void; onOpenWish:(id:string)=>void; onSaveWish:(updated:Wish)=>Promise<boolean>;
@@ -23,7 +23,28 @@ function shift(day:string,amount:number){
 }
 const pretty=(day:string)=>Number(day.slice(5,7))+'월 '+Number(day.slice(8))+'일';
 const labels=['월','화','수','목','금','토','일'];
-const modes=[['list','약속'],['history','기록'],['goals','목표'],['rules','규칙'],['wishes','부탁함']];
+const modes=[
+  ['list','약속',Heart], ['history','기록',BookOpen], ['goals','목표',Target],
+  ['rules','규칙',ShieldCheck], ['wishes','부탁함',Mail], ['calendar','달력',CalendarDays]
+] as const;
+export type PromiseMode=typeof modes[number][0];
+export function promiseMode(value?:string):PromiseMode{
+  return modes.find(([key])=>key===value)?.[0]??'list';
+}
+
+function PromiseMenu({mode,onMode,pending}:{mode:PromiseMode;onMode:Props['onMode'];pending:number}){
+  return <nav className="mp-tools" aria-label="약속 메뉴">
+    {modes.map(([key,label,Icon])=><button key={key} type="button" className={'mp-nav-'+key}
+      aria-current={key===mode?'page':undefined}
+      aria-label={key==='wishes'&&pending?label+', 답장할 부탁 '+pending+'개':label}
+      onClick={()=>{if(mode!==key)onMode(key);else window.scrollTo({top:0,behavior:'instant'})}}>
+      <span className="mp-nav-icon"><Icon aria-hidden="true" size={26} strokeWidth={2.25}/>
+        {key==='wishes'&&mode!=='wishes'&&pending>0&&<i aria-hidden="true">{pending>99?'99+':pending}</i>}
+      </span>
+      <span>{label}</span>
+    </button>)}
+  </nav>;
+}
 
 function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd}:Props){
   const [day,setDay]=useState(today);
@@ -101,17 +122,19 @@ function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd}:P
         </article>)}
       </section>}
     </div>
-    <button className="mp-primary" onClick={onAdd}><Plus size={22} strokeWidth={3}/>{current?.role==='child'?'약속 제안하기':'약속 만들기'}</button>
+    <button className="mp-primary" onClick={onAdd}><Plus size={22} strokeWidth={3}/>약속하기</button>
     {!allDates&&<button className="mp-all-dates" onClick={()=>{setDay(today);setAllDates(true)}}>다른 날짜의 약속 모두 보기<ChevronRight size={16}/></button>}
   </>;
 }
 export default function PromiseStory(props:Props) {
- const {state,tasks,today,active,mode,onMode,onAdd,onSchedule,renderGoal,onSaveWish,onOpenWish,onAddWish,saving,onDetail}=props;
+ const {state,tasks,today,active,mode,onMode,onAdd,calendar,renderGoal,onSaveWish,onOpenWish,onAddWish,saving,onDetail}=props;
  const belongs=(id:string)=>active==='all'||id===active||id==='all';
  const goals=state.goals.filter(g=>belongs(g.memberId));
  const rules=tasks.filter(t=>t.kind==='rule'&&belongs(t.memberId));
  const pending=state.wishes.filter(w=>active==='all'?w.status==='open':wishTurn(w,active)).length;
  return <div className={'mp-story mp-mode-'+mode}>
+    <PromiseMenu mode={mode} onMode={onMode} pending={pending}/>
+    {mode==='calendar'&&<div className="mj-view-schedule">{calendar}</div>}
     {mode==='list'&&<PromiseList {...props} key={active+today}/>}
     {mode==='wishes'&&<RequestInbox key={active} state={state} active={active} saving={saving} onOpen={onOpenWish} onAdd={onAddWish} onSave={onSaveWish}/>}
     {mode==='history'&&<PromiseHistory tasks={tasks} active={active} state={state} today={today}/>}
@@ -121,9 +144,5 @@ export default function PromiseStory(props:Props) {
     {mode==='goals'&&<><h2>함께 키우는 목표</h2><div className="full-goals-grid">{goals.map(g=><div key={g.id}>{renderGoal(g)}</div>)}</div>
       {!goals.length&&<div className="mp-empty"><Heart/><h3>다음 목표를 정해요</h3><p>책 한 권 읽기, 가족 산책 네 번. 함께 기록해요.</p></div>}
       <button onClick={onAdd} className="mp-primary"><Plus size={20}/>목표 만들기</button></>}
-    <nav className="mp-tools" aria-label="약속 메뉴">
-      {modes.filter(([key])=>key!==mode).map(([key,label])=><button key={key} onClick={()=>{onMode(key);window.scrollTo(0,0)}}>{label}{key==='wishes'&&pending>0&&<i>{pending}</i>}</button>)}
-      <button onClick={onSchedule}><CalendarDays size={16}/>달력</button>
-    </nav>
  </div>
 }

@@ -249,7 +249,7 @@ body{background:white}
 @media(min-width:861px){.mj-app .rail-station .rail-demo{display:none}}
 @media(max-width:860px){
  .mj-side{display:block}
- .mj-home-info{display:none}
+ .mj-side .mj-home-info{display:none}
  .mj-diary{display:grid;grid-template-columns:23% minmax(0,1fr);align-items:center;gap:2px 13px;padding:10px 13px 10px 10px;border-radius:20px}
  .mj-frame{grid-column:1;grid-row:1/3;margin:0;border-radius:12px}
  .mj-frame>img{display:block;width:100%;aspect-ratio:1.22}

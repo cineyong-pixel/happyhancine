@@ -52,8 +52,6 @@
 .mp-primary:disabled,.mp-primary.mp-muted{background:#f3f2f1;color:#6e6661;box-shadow:none;font-size:16px}
 .mp-all-dates,.mp-text-btn{font-size:15px;color:#665f5a}
 .mp-all-dates{margin-top:5px}
-.mp-tools{display:flex;align-items:center;justify-content:center;margin-top:16px;padding:4px 0;border-top:1px solid #eee9e6;gap:3px}
-.mp-tools button{font-weight:650;color:#665f5a;font-size:14px;display:flex;align-items:center;gap:4px;min-height:44px;flex:1;justify-content:center;text-align:center;white-space:nowrap}
 .mp-tools i,.mp-inbox-tabs button>span{display:inline-grid;place-items:center;min-width:17px;height:17px;background:#e34832;border-radius:16px;color:#fff;font-size:11px;font-style:normal;padding:0 4px;letter-spacing:0}
 .mp-empty{text-align:center;padding:22px 15px;background:#fff9f1;border-radius:17px;line-height:1.55}
 .mp-empty svg{color:#e7804b;margin:0 auto 8px}
@@ -132,7 +130,6 @@
  .mp-others h3{font-size:18px}
  .mp-others .mp-summary{gap:7px}
  .mp-others .mp-item .mp-verify{width:42px}
- .mp-tools{max-width:500px;margin-inline:auto}
  .mp-days .mp-arrow{flex-basis:44px}
  .mp-filters button{min-height:46px}
  .mp-item{min-height:80px}
@@ -151,7 +148,6 @@
  .mp-actor>div{flex-wrap:wrap}
  .mp-actor>div>.avatar{width:38px;height:38px}
  .mp-actor>span{font-size:13px}
- .mp-tools button{font-size:13px}
  .mp-hero{border-radius:16px}
 }
 @media(prefers-reduced-motion:reduce){.mp-progress i{transition:none}}

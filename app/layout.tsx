@@ -20,3 +20,5 @@ export default function RootLayout({children}: Readonly<{children:React.ReactNod
   return <html lang="ko"><body>{children}</body></html>;
 }
 import './promise.css';import './story.css';import './rail.css';import './moa.css';
+import './visibility.css';
+import './section-visibility.css';

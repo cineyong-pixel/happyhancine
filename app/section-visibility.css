@@ -1,0 +1,126 @@
+/* Keep the lighter coral for artwork. Text actions use a deeper shade. */
+.mj-view-schedule .button.primary,
+.mj-view-settings .mj-do,
+.mj-view-porch .mj-do,
+.mj-view-porch .pd-primary,
+.pd-dialog .pd-primary,
+.rail-station .rail-primary,
+.tn-dialog.rail-modal .rail-primary,
+.moa-ride .rail-primary,
+.st-book .st-primary,
+.mj-app :is(.mj-view-money,.mj-view-investments) .sx-section-heading .sx-button:not(.sx-secondary) {
+  background:linear-gradient(115deg,var(--mj-red,#d9381f),#c83722);
+  color:white;
+}
+
+/* Family directory and settings */
+.mj-directory .mj-title h2 {min-width:0;overflow-wrap:anywhere}
+.mj-directory .mj-title button {
+  display:inline-flex;flex:none;justify-content:center;align-items:center;gap:6px;
+  width:auto;height:auto;min-height:44px;padding:8px 13px;
+  background:#fff1e9;color:#9c331e;border:1px solid #ffd1bc;border-radius:15px;
+  font-size:16px;font-weight:750;white-space:nowrap;
+}
+.mj-directory .mj-faces button {font-size:16px;font-weight:750}
+.mj-directory .mj-faces [aria-pressed=true] {color:#a8351f}
+.mj-directory .mj-tiles sup,.rail-tabs span,.st-reacts button small {background:#bf361e}
+.mj-directory .mj-more>* {font-size:17px;font-weight:700}
+.mj-directory .mj-more svg:first-child {color:#99572b;stroke-width:2}
+.mj-view-settings .sx-profile-card>.sx-badge,
+.mj-view-settings .sx-settings-grid :is(small,.sx-hint),
+.mj-view-settings .sx-brand-link>div>span {font-size:14px;line-height:1.5}
+.mj-view-settings .sx-family-faces strong,
+.mj-view-settings .sx-profile-birthday,
+.mj-view-settings .sx-settings-grid p {font-size:15px;color:#524940}
+.mj-view-settings .sx-settings-grid h3 {font-size:18px}
+.mj-view-settings .sx-profile-edit {color:#754830}
+.mj-view-settings .mj-connect {font-weight:750;border:1px solid #f5d8be}
+.mj-view-settings .mj-token {overflow-wrap:anywhere;font-size:16px}
+
+/* Calendar: a filled date marks today, the outlined cell marks selection. */
+.mj-view-schedule .calendar-today {
+  min-height:44px;font-size:15px;font-weight:750;
+  background:#fff0e7;color:#973319;
+}
+.mj-view-schedule .calendar-day-label {font-size:15px;color:#514943;font-weight:700}
+.mj-view-schedule .calendar-cell>strong {font-size:17px;color:#37302c;font-weight:700;align-self:center}
+.mj-view-schedule .calendar-cell.is-selected {
+  border-color:#e44b32;background:#fff1e8;box-shadow:inset 0 0 0 1px #e44b32;
+}
+.mj-view-schedule .calendar-cell.is-today>strong {background:#cd3923;color:white}
+.mj-view-schedule .calendar-mobile-dot {width:7px;height:7px;background:#bf4228}
+.mj-view-schedule .calendar-event-lines>span {font-size:13px;color:#39523a;overflow-wrap:anywhere}
+.mj-view-schedule .calendar-event-lines>.birthday {color:#86451c}
+.mj-view-schedule .calendar-event-lines>small {font-size:13px;color:#544c45}
+.mj-view-schedule .birthday-card strong {font-size:16px;color:#653e21}
+.mj-view-schedule .birthday-card p {font-size:15px;color:#755132}
+.mj-view-schedule .day-event>:is(span,p,small) {font-size:15px;color:#524940}
+@media(max-width:400px) {
+  .mj-view-schedule .calendar-heading {padding-inline:0;flex-wrap:wrap;gap:4px}
+  .mj-view-schedule .calendar-heading h2 {font-size:20px}
+  .mj-view-schedule .calendar-today {padding-inline:8px;margin-right:0}
+}
+
+/* Reward train */
+.rail-station {--rail-muted:#584f49;--rail-accent:#b8321e}
+.rail-engine>i {background:#fffdf7;color:#713c22;font-size:15px;padding:6px 10px}
+.rail-tabs button[aria-pressed=true] {font-weight:850}
+.rail-station .rail-link,.rail-purse button {color:#733a26;font-size:16px;font-weight:750}
+.rail-head .rail-add {min-height:44px;width:44px;color:#ac361e}
+.rail-list .rail-card {grid-template-columns:clamp(60px,21vw,110px) minmax(0,1fr) auto}
+.rail-card .rail-product strong {font-size:clamp(16px,4.6vw,18px)}
+.rail-card small {font-weight:700;color:#734322;font-size:15px;max-width:5.6em;text-align:right}
+.rail-select>p {font-size:17px}
+.rail-select>p b,.rail-math b.spent {color:#bc361c}
+.rail-scope button,.rail-news-top button {min-height:44px;font-size:15px}
+.rail-scope button[aria-pressed=true] {color:#a22e18}
+.rail-station .rail-note,.rail-modal .rail-note,.rail-actions p {font-size:15px;color:#594f49}
+@media(max-width:380px) {
+  .rail-list .rail-card {grid-template-columns:56px minmax(0,1fr) auto;gap:7px}
+  .rail-card small {max-width:4.6em}
+}
+
+/* Allowance and savings */
+:is(.mj-view-money,.mj-view-investments) .sx-tabs button {font-size:17px;font-weight:750;color:#554c43}
+:is(.mj-view-money,.mj-view-investments) .sx-tabs button.active {color:#a3341b;box-shadow:inset 0 0 0 1px #f2b8a3}
+:is(.mj-view-money,.mj-view-investments) .sx-member-switch button {font-size:16px;color:#4e4640}
+:is(.mj-view-money,.mj-view-investments) .sx-member-switch button.active {background:#fff0e7;color:#932d15}
+:is(.mj-view-money,.mj-view-investments,.mj-view-settings) .sx-section-heading h2>span {font-size:15px;color:#69574a;font-weight:700}
+.sx-money-overview .sx-balance-card {background:#4a6958}
+.sx-money-overview .sx-card-top,.sx-money-overview .sx-savings-card>p {font-size:16px;font-weight:750}
+.sx-money-overview .sx-balance-card>p {font-size:14px;color:white}
+.mj-app .sx-money-overview .sx-balance-card .sx-button.sx-white {
+  background:#fffaf1;color:#314d3b;font-size:15px;padding-inline:10px;white-space:normal;
+}
+.sx-money-overview .sx-savings-card>.sx-muted {font-size:14px;color:#625039;line-height:1.5}
+.sx-money-overview .sx-savings-card>strong {color:#58452d}
+.mj-app .sx-transaction-copy>span,
+.mj-app .sx-investment-overview>div>p,
+.mj-app .sx-investment-stats>span,
+.mj-app .sx-investment-row p,
+.mj-app .sx-investment-row>div>span:not(.sx-money-minus,.sx-money-plus) {font-size:14px;color:#504d41}
+.mj-app .sx-investment-stats>span>strong,
+.mj-app .sx-investment-row h3,.mj-app .sx-investment-number strong,
+.mj-app .sx-transaction-copy strong,.mj-app .sx-transaction>strong {font-size:16px}
+.sx-investment-row .sx-investment-number>span,.sx-investment-stats>span>strong small {font-size:14px}
+@media(max-width:350px) {
+  .mj-app .sx-money-overview {grid-template-columns:1fr}
+}
+
+/* Story album and porch */
+.st-book .st-section button,.mj-view-porch .mj-post-title span {
+  display:inline-flex;align-items:center;min-height:44px;
+  font-size:16px;font-weight:750;color:#9f351d;
+}
+.st-book .st-toolbar button {font-size:clamp(15px,4.4vw,16px);font-weight:750}
+.st-book .st-toolbar .st-toggle {flex-basis:44px;background:radial-gradient(circle,#cb3a20 52%,transparent 55%)}
+.st-book .st-form .st-line>span,.st-book .st-owner small,.st-book .st-comment {font-size:15px;color:#544a40}
+.st-book .st-reply>input {min-width:0}
+.st-book .st-reply>button {min-height:44px;min-width:44px}
+.mj-view-porch .mj-light-manage summary,.mj-view-porch .mj-porch-back,
+.mj-view-porch .mj-sample button {min-height:44px;padding-block:10px;font-size:15px;font-weight:750;color:#753f27}
+.mj-view-porch .mj-sample {flex-wrap:wrap;gap:2px 8px;padding:0;font-size:14px;color:#574c44}
+.mj-view-porch .mj-card span small,.mj-view-porch .mj-entrance p {font-size:15px;color:#58473b}
+.mj-view-porch :is(.pd-mail-heading,.pd-neighbor-heading,.pd-mail-empty,.pd-neighbor-empty) p,
+.mj-view-porch :is(.pd-account-note,.pd-private-gate p,.pd-mail-toolbar>label,.pd-mail-toolbar>span),
+.pd-dialog :is(.pd-dialog-intro,.pd-dialog-account-note,.pd-dialog-note,.pd-open-meta) {color:#504f40}

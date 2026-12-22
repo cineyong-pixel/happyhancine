@@ -2,7 +2,7 @@
 import {useState, useRef, type FormEvent} from 'react';
 import {CalendarDays, Check, Heart, Pencil, Plus} from 'lucide-react';
 import type {FamilyState,Wish} from '@/lib/types';
-import {acceptProposal, clearProposal, proposeTime, wishDate, wishTurn} from '@/lib/wishes';
+import {inboxFor, acceptProposal, clearProposal, proposeTime, wishDate, wishTurn} from '@/lib/wishes';
 import {koreaDate} from '@/lib/data';
 import {Avatar,Modal} from './Common';
 import {Scene} from './PromiseDetail';
@@ -16,10 +16,9 @@ function schedule(d:string,t?:string){
 }
 export default function RequestInbox({state,active,saving,onOpen,onAdd,onSave}:Props){
  const person=state.members.find(m=>m.id===active);
- const [who,setWho]=useState(person?.id||state.members[0]?.id||'');
+ const [who,setWho]=useState(()=>person?.id||state.members.find(m=>state.wishes.some(w=>wishTurn(w,m.id)))?.id||state.members[0]?.id||'');
  const id=person?.id||(state.members.some(m=>m.id===who)?who:state.members[0]?.id);
- const list=state.wishes.filter(w=>w.assigneeId==='all'||w.fromId===id||w.assigneeId===id).sort((a,b)=>
-    Number(wishTurn(b,id))-Number(wishTurn(a,id)) || Number(a.status==='done')-Number(b.status==='done')|| b.createdAt.localeCompare(a.createdAt));
+ const list=inboxFor(state.wishes,id);
  const [box,setBox]=useState<'in'|'out'>(list[0]?.fromId===id?'out':'in');
  const [editing,setEditing]=useState<Wish|null>(null);
  const [busy,setBusy]=useState(false);
@@ -46,7 +45,7 @@ export default function RequestInbox({state,active,saving,onOpen,onAdd,onSave}:P
    try{void save(proposeTime(editing,id,day,time))}catch{setError('제안할 시간을 다시 확인해 주세요.')}
  }
  return <section className="mp-inbox">
-   {!person&&<label className="mp-viewer">누구의 부탁함을 볼까요?<select value={id} onChange={e=>{setWho(e.target.value);setBox('in')}}>{state.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+   {!person&&<label className="mp-viewer">누구의 부탁함을 볼까요?<select value={id} onChange={e=>{setWho(e.target.value);setBox(inboxFor(state.wishes,e.target.value)[0]?.fromId===e.target.value?'out':'in')}}>{state.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
    <div className="mp-inbox-tabs">{(['in','out'] as const).map(tab=>{
      const count=list.filter(w=>wishTurn(w,id)&&(tab==='out'?w.fromId===id:w.fromId!==id)).length;
      return <button key={tab} aria-pressed={box===tab} onClick={()=>setBox(tab)}>{tab==='in'?'받은 부탁':'보낸 부탁'}{count>0&&<span>{count}</span>}</button>})}</div>

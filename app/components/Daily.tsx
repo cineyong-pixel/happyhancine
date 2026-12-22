@@ -1,12 +1,12 @@
 'use client';
-import { Check,ChevronRight,Plus,CalendarDays,Heart,Clock3, BookOpen,TrainFront,PartyPopper,MapPin } from 'lucide-react';
+import { Check,ChevronRight,HeartPlus,Send,MailOpen,BookOpen } from 'lucide-react';
 import type {FamilyState,Member,Reward,Task} from '@/lib/types';
 import {pointsFor} from '@/lib/data';
-import {wishTurn, type ActivityTask, type ActivityEvent} from '@/lib/wishes';
+import {inboxFor, wishTurn, type ActivityTask, type ActivityEvent} from '@/lib/wishes';
 import {Avatar,Progress} from './Common';
 import {type Go} from './FamilyDirectory';
 import {TaskIcon, getPartner,doneLabel} from './PromiseDetail';
-type Props={state:FamilyState; tasks:ActivityTask[];events:ActivityEvent[];today:string;active:string;saving:boolean;go:Go;onAdd:()=>void;onOpen:(t:ActivityTask)=>void;onToggle:(t:ActivityTask)=>void;onSelect:(id:string)=>void;onGoals:()=>void;earned?:number};
+type Props={state:FamilyState; tasks:ActivityTask[];events:ActivityEvent[];today:string;active:string;saving:boolean;go:Go;onAdd:()=>void;onOpen:(t:ActivityTask)=>void;onToggle:(t:ActivityTask)=>void;onSelect:(id:string)=>void;onAddWish:()=>void;earned?:number};
 function greeting(name:string){
  if(!name)return '오늘도, 안녕!';
  const c=(name.charCodeAt(name.length-1)-44032);
@@ -34,7 +34,7 @@ function Track({state,member,go,earned}:{state:FamilyState;member?:Member;go:()=
  </button>
 }
 
-export default function Daily({state,tasks,events,today,active,saving,go,onAdd,onOpen,onToggle,onSelect,onGoals,earned}:Props){
+export default function Daily({state,tasks,events,today,active,saving,go,onAdd,onOpen,onToggle,onSelect,onAddWish,earned}:Props){
  const member=state.members.find(m=>m.id===active),wallet=member||state.members.find(m=>m.role==='child')||state.members[0];
  const daily=tasks.filter(t=>t.kind!=='rule'),task=daily.find(t=>!done(t,today));
  const count=daily.filter(t=>done(t,today)).length,partner=task&&getPartner(state,task),pal=partner&&state.members.find(m=>m.id===partner.memberId);
@@ -42,8 +42,11 @@ export default function Daily({state,tasks,events,today,active,saving,go,onAdd,o
  const goal=state.goals.find(g=>g.memberId==='all'||g.memberId===active);
  const next=events[0];
  const cover=state.photos.find(p=>p.id===state.story?.cover);
- const unread=state.wishes.find(w=>active==='all'?w.status==='open':wishTurn(w,active));
- const who=state.members.find(m=>m.id===unread?.fromId);
+ const waiting=inboxFor(state.wishes,active).filter(w=>active==='all'?w.status==='open':wishTurn(w,active));
+ const pending=waiting.length;
+ const first=member?.role==='adult'?waiting[0]:undefined;
+ const inlineReply=!!first&&first.id===task?.sourceWishId;
+ const sender=first&&state.members.find(m=>m.id===(first.proposedBy||first.fromId));
  return <div className="mj-daily">
   <div className="mj-greeting">
     <img src="/art/house.webp" alt=""/>
@@ -51,24 +54,44 @@ export default function Daily({state,tasks,events,today,active,saving,go,onAdd,o
     <button onClick={()=>go('porch')}>우리집 현관<ChevronRight size={18} strokeWidth={2.6}/></button></div>
   </div>
   <section className="mj-focus">
-    <div className="mj-title"><h2>오늘의 약속</h2><span>{count} / {daily.length}</span></div>
+    {first&&!inlineReply&&<button className="mj-parent-reply" type="button" onClick={()=>go('promises','wishes')}>
+      <Avatar member={sender} size={42}/>
+      <span><b>{sender?.name||'가족'}의 {first.fromId===active?'답장':'부탁'}</b><strong>{first.title}</strong></span>
+      <span className="mj-reply-go">답장하기{pending>1?' '+pending+'건':''}<ChevronRight size={18}/></span>
+    </button>}
+    <div className="mj-title mj-today-header">
+      <h2>오늘의 약속 <span>{count} / {daily.length}</span></h2>
+      <button type="button" onClick={()=>go('promises')}>전체 보기<ChevronRight size={17} strokeWidth={2.7}/></button>
+    </div>
     <Progress value={daily.length?count/daily.length*100:0} color="var(--coral)"/>
     {task?<article className="mj-mission" key={task.id}>
       <button className="mj-mission-head" onClick={()=>onOpen(task)}>
        <TaskIcon title={task.title}/><b>{task.title}</b>
        {task.points>0&&task.memberId!=='all'&&<strong><img src="/art/acorn.webp" alt="도토리"/>+{task.points}</strong>}
       </button>
-      <div className="mj-buddy">
+      {inlineReply?<button className="mj-buddy mj-inline-reply" onClick={()=>go('promises','wishes')}>
+        <Avatar member={sender} size={36}/><b>{sender?.name||'가족'}의 부탁</b>
+        <span>답장하기{pending>1?' '+pending+'건':''}<ChevronRight size={18}/></span>
+      </button>:<div className="mj-buddy">
        <Avatar member={pal||assignee} size={38}/>
        <span>{pal&&partner?(done(partner,today)?pal.name+(/읽어/.test(partner.title)?((pal.name.charCodeAt(pal.name.length-1)-44032)%28===0?'가':'이')+' 읽어줬어요':' · 약속을 지켰어요!'):pal.name+' · '+partner.title):task.memberId==='all'?'우리 가족이 함께해요':!member?assignee?.name+'의 약속':task.sourceWishId?'가족의 부탁이에요':task.repeat==='daily'?'매일 조금씩, 오늘도 해봐요':task.repeat==='weekdays'?'평일마다 지켜요':'오늘 한번 해봐요'}</span>
        {partner&&done(partner,today)&&<i><Check size={16} strokeWidth={3.6}/></i>}
-      </div>
+      </div>}
       <button className="mj-do" disabled={saving} onClick={()=>onToggle(task)}><Check size={24} strokeWidth={3.4}/>{doneLabel(task.title)}</button>
     </article>:<article className="mj-done">
       <img src={count?'/art/reading.webp':'/art/family.webp'} alt=""/>
       <div><b>{count?'오늘 약속을 다 지켰어!':'첫 약속을 정해 볼까?'}</b>
-      <button className="mj-do" onClick={count?()=>go('promises'):onAdd}>{count?'약속 기록 보기':'약속 만들기'}</button></div>
+      <button className="mj-do" onClick={count?()=>go('promises','history'):onAdd}>
+       {count?<><BookOpen size={20}/>약속 기록 보기</>:<><HeartPlus size={20}/>약속하기</>}
+      </button></div>
     </article>}
+    <div className="mj-actions" role="group" aria-label="약속과 부탁">
+      {daily.length>0&&<button type="button" className="mj-make-promise" onClick={onAdd}><HeartPlus aria-hidden="true"/>약속하기</button>}
+      <button type="button" className="mj-send-wish" onClick={onAddWish}><Send aria-hidden="true"/>부탁하기</button>
+      {!first&&<button type="button" className="mj-check-wish" aria-label={pending?'부탁 확인, 답장할 부탁 '+pending+'개':'부탁 확인'} onClick={()=>go('promises','wishes')}>
+       <MailOpen aria-hidden="true"/>부탁 확인{pending>0&&<i aria-hidden="true">{pending>99?'99+':pending}</i>}
+      </button>}
+    </div>
   </section>
   <Track state={state} member={wallet} go={()=>{onSelect(wallet.id);go('wallet','train')}} earned={earned}/>
   <aside className="mj-side">
@@ -79,8 +102,7 @@ export default function Daily({state,tasks,events,today,active,saving,go,onAdd,o
     </button>
     <div className="mj-home-info">
      <button onClick={()=>go('schedule')}><img src="/art/calendar.webp" alt=""/><span><b>가족 일정</b><small>{next?(next.date===today?'오늘':next.date.slice(5).replace('-','/'))+' '+next.time+' · '+next.title:'함께할 시간을 정해요'}</small></span><ChevronRight/></button>
-     {unread&&<button onClick={()=>go('promises','wishes')}><img src="/art/wish.webp" alt=""/><span><b>부탁함</b><small>{who?.name} · {unread.title}</small></span><ChevronRight/></button>}
-     {goal&&<button onClick={onGoals}><img src="/art/letter2.webp" alt=""/><span><b>함께 키우는 목표</b><small>{goal.title} · {goal.current}/{goal.target}{goal.unit}</small></span><ChevronRight/></button>}
+     {goal&&<button onClick={()=>go('promises','goals')}><img src="/art/letter2.webp" alt=""/><span><b>함께 키우는 목표</b><small>{goal.title} · {goal.current}/{goal.target}{goal.unit}</small></span><ChevronRight/></button>}
     </div>
   </aside>
  </div>

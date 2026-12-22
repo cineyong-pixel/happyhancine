@@ -6,7 +6,7 @@ import { Avatar } from './Common';
 import {wishTurn} from '@/lib/wishes';
 
 export type AppView = 'today' | 'promises' | 'schedule' | 'wallet' | 'family' | 'porch';
-export type AppSection = 'train' | 'wishes' | 'album' | 'settings' | 'money' | 'investments' | 'heart';
+export type AppSection = 'history' | 'goals' | 'rules' | 'calendar' | 'train' | 'wishes' | 'album' | 'settings' | 'money' | 'investments' | 'heart';
 export type Go = (view: AppView, section?: AppSection) => void;
 type Props = { state: FamilyState; active:string; onSelect:(id:string)=>void; onNavigate: Go; onInstall: () => void; onQuick:()=>void };
 export function Faces({state,active,select}:{state:FamilyState;active:string;select:(id:string)=>void}) {
@@ -26,7 +26,7 @@ export default function FamilyDirectory({state,active,onSelect,onNavigate:go,onI
   <div className="mj-hub-main">
     <section>
      <div className="mj-hub-banner"><img src="/art/family.webp" alt="창가에서 인사하는 모아집 친구들"/></div>
-     <div className="mj-title"><h2>{state.family.name}</h2><button onClick={()=>go('family','settings')} aria-label="가족 관리"><Settings size={24}/></button></div>
+     <div className="mj-title"><h2>{state.family.name}</h2><button onClick={()=>go('family','settings')} aria-label="가족 관리"><Settings size={20} aria-hidden="true"/>가족 관리</button></div>
      <Faces state={state} active={active} select={onSelect}/>
     </section>
     <section>

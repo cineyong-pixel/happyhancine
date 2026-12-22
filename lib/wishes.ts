@@ -91,3 +91,10 @@ export function acceptProposal(w: Wish, person: string): Wish {
     assigneeId:w.assigneeId==='all'?person:w.assigneeId,
     dueDate:w.proposalDate||wishDate(w), time:w.proposalDate?(w.proposalTime||''):(w.time||'')};
 }
+
+// A home preview must open the same request in the same order as the inbox.
+export function inboxFor(wishes:Wish[], person:string):Wish[] {
+  return wishes.filter(w=>person==='all'||w.assigneeId==='all'||w.fromId===person||w.assigneeId===person)
+    .sort((a,b)=>Number(wishTurn(b,person))-Number(wishTurn(a,person)) ||
+       Number(a.status==='done')-Number(b.status==='done') || b.createdAt.localeCompare(a.createdAt));
+}

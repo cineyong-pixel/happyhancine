@@ -35,6 +35,7 @@ export default function WishEditor({ state, wish, currentId, saving = false, onC
   const identity = useRef({ id: wish?.id ?? uid(), createdAt: wish?.createdAt ?? new Date().toISOString() });
   const initialDate = useRef(wish ? wish.proposalDate || wishDate(wish) : '');
   const [dateValue, setDateValue] = useState(initialDate.current);
+  const [showDate, setShowDate] = useState(!!initialDate.current);
   const [localBusy, setLocalBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -112,20 +113,27 @@ export default function WishEditor({ state, wish, currentId, saving = false, onC
     finally { busyRef.current = false; if (mounted.current) setLocalBusy(false); }
   }
 
-  return <PanelModal title={original.current ? '부탁과 날짜 수정하기' : '작은 부탁 남기기'} onClose={close} busy={locked}>
+  return <PanelModal title={original.current ? '부탁과 날짜 수정하기' : '부탁하기'} onClose={close} busy={locked}>
     <form className="ws-editor" onSubmit={save}>
-      <p className="ws-editor-intro">함께하고 싶은 일을 적어 보세요. 도토리가 들지 않아요.</p>
+      <p className="ws-editor-intro">도토리 없이 가족에게 부탁할 수 있어요.</p>
       <fieldset className="ws-editor-fields" disabled={locked}>
         <label className="ws-field">무엇을 부탁할까요?<input name="title" required maxLength={160} defaultValue={original.current?.title} placeholder="예: 같이 자전거 타요"/></label>
         <div className="ws-field-pair"><label className="ws-field">부탁하는 가족<select name="fromId" defaultValue={original.current?.fromId ?? defaultFromId}>{state.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label><label className="ws-field">함께해 줄 가족<select name="assigneeId" defaultValue={original.current?.assigneeId ?? 'all'}><option value="all">누구든 괜찮아요</option>{state.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label></div>
-        <div className="ws-date-box"><div className="ws-date-box-heading"><span><CalendarDays size={19}/>언제 해주면 좋을까요?</span><button type="button" className="ws-small-button" onClick={() => setDate(koreaDate())}>오늘</button></div><div className="ws-field-pair"><label className="ws-field">예정 날짜<input ref={dateInput} name="dueDate" type="date" defaultValue={initialDate.current} onChange={event => setDate(event.currentTarget.value)}/></label><label className="ws-field">시간 · 선택<input ref={timeInput} name="time" type="time" step="60" defaultValue={initialDate.current ? original.current?.proposalTime || original.current?.time || '' : ''} disabled={!dateValue || locked}/></label></div><div className="ws-date-footer">{dateValue ? <span><Clock3 size={16}/>시간을 비우면 하루 일정으로 보여요.</span> : <span><Heart size={16}/>날짜 없이 부탁함에만 남겨요.</span>}{dateValue && <button type="button" className="ws-clear-date" onClick={() => setDate('')}><X size={15}/>날짜 없이 남기기</button>}</div></div>
+        {showDate?<div className="ws-date-box">
+          <div className="ws-date-box-heading"><span><CalendarDays size={19}/>언제 할까요?</span><button type="button" className="ws-small-button" onClick={() => setDate(koreaDate())}>오늘</button></div>
+          <div className="ws-field-pair">
+            <label className="ws-field">날짜<input ref={dateInput} name="dueDate" type="date" defaultValue={dateValue} onChange={event => setDate(event.currentTarget.value)}/></label>
+            <label className="ws-field">시간 · 선택<input ref={timeInput} name="time" type="time" step="60" defaultValue={initialDate.current ? original.current?.proposalTime || original.current?.time || '' : ''} disabled={!dateValue || locked}/></label>
+          </div>
+          <div className="ws-date-footer"><button type="button" className="ws-clear-date" onClick={() => {setDate('');setShowDate(false)}}><X size={16}/>날짜 없이 부탁하기</button></div>
+        </div>:<button className="mj-pick-date" type="button" onClick={()=>setShowDate(true)}><CalendarDays size={21}/>날짜 정하기 <span>선택</span></button>}
         {legacyDate && <p className="ws-legacy-note">이 부탁은 날짜를 따로 정하지 않아 등록일을 기준으로 보여드려요. 저장하면 위 날짜가 예정일로 지정돼요. 날짜를 비우면 일정에 연결되지 않아요.</p>}
         {original.current && !original.current.pendingReply && <label className="ws-field">지금은 어떤 상태인가요?<select name="status" defaultValue={original.current?.status ?? 'open'}><option value="open">부탁했어요 · 함께할 가족을 기다려요</option><option value="accepted">함께하는 중 · 내가 해줄게요</option><option value="done">다 했어요 · 함께 해결했어요</option></select></label>}
       </fieldset>
-      <div className={`ws-link-preview ${dateValue ? '' : 'ws-no-date'}`}><span>{dateValue ? <CalendarDays size={20}/> : <Heart size={20}/>}</span><p>{dateValue ? <>시간을 정하고 수락하면 약속과 일정에 함께 담겨요.</> : <>이 부탁은 목록에 남고, 오늘의 작은 약속과 일정에는 표시되지 않아요.</>}</p></div>
+      <div className={`ws-link-preview ${dateValue ? '' : 'ws-no-date'}`}><span>{dateValue ? <CalendarDays size={20}/> : <Heart size={20}/>}</span><p>{dateValue ? <>가족이 수락하면 약속과 일정에 함께 담겨요.</> : <>보낸 부탁에서 답장을 확인할 수 있어요.</>}</p></div>
       {confirmDelete && <div className="ws-delete-warning" role="alert"><strong>이 부탁을 삭제할까요?</strong><p>부탁함과 함께 연결된 작은 약속·일정에서도 사라져요.</p></div>}
       {error && <p className="ws-editor-error" role="alert">{error}</p>}
-      <div className="ws-editor-actions">{original.current && onDelete && <button type="button" className="ws-delete-button" disabled={locked} onClick={() => void remove()}><Trash2 size={17}/>{confirmDelete ? '한 번 더 눌러 삭제' : '부탁 삭제'}</button>}<button type="submit" className="ws-button ws-primary" disabled={locked}><Check size={18}/>{locked ? '기록하는 중…' : original.current ? '부탁 수정 저장' : '부탁 남기기'}</button></div>
+      <div className="ws-editor-actions">{original.current && onDelete && <button type="button" className="ws-delete-button" disabled={locked} onClick={() => void remove()}><Trash2 size={17}/>{confirmDelete ? '한 번 더 눌러 삭제' : '부탁 삭제'}</button>}<button type="submit" className="ws-button ws-primary" disabled={locked}><Check size={18}/>{locked ? '기록하는 중…' : original.current ? '부탁 수정 저장' : '부탁 보내기'}</button></div>
     </form>
   </PanelModal>;
 }
