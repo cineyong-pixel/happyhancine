@@ -1,0 +1,43 @@
+.wish-linked-label {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  color: #536b58;
+  background: #eff4ea;
+  border-radius: 7px;
+  padding: 3px 7px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.task-copy > .wish-linked-label {
+  display: inline-flex;
+  margin-top: 5px;
+  color: #536b58;
+  font-size: 14px;
+}
+.task-row.from-wish { align-items: center; }
+.task-row.from-wish .task-copy > span:not(.wish-linked-label) { flex-wrap: wrap; }
+.agenda-item .wish-linked-label {
+  display: inline-flex;
+  margin: 5px 0 3px;
+  color: #536b58;
+  font-size: 14px;
+}
+.day-event > .wish-linked-label {
+  display: inline-flex;
+  margin: 7px 0 0;
+  color: #536b58;
+  font-size: 14px;
+}
+.calendar-event-lines .wish-calendar-entry { background: #edf3e8; color: #46614c; }
+.calendar-event-lines .wish-completed { background: #f0f0eb; color: #737970; }
+.day-event.wish-completed { background: #f5f5f0; }
+.day-event.wish-completed > strong { color: #737970; text-decoration: line-through; }
+@media (max-width: 600px) {
+  .task-row.from-wish .task-copy { min-width: 0; }
+  .task-row.from-wish .task-copy > strong { overflow-wrap: anywhere; }
+  .task-copy > .wish-linked-label { margin-top: 6px; }
+}

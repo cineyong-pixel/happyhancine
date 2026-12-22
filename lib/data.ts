@@ -71,7 +71,8 @@ export function makeDemoState(today: string = koreaDate()): FamilyState {
     { id: 'message-2', fromId: 'kid1', toId: 'dad', text: '아침에 데려다줘서 고마워요!', kind: 'love', createdAt: `${today}T08:45:00+09:00` },
   ];
   state.wishes = [
-    { id: 'wish-1', fromId: 'kid2', title: '이번 주말에 같이 쿠키 만들고 싶어요', assigneeId: 'all', status: 'open', createdAt: `${today}T15:00:00+09:00` },
+    { id: 'wish-1', fromId: 'kid2', title: '내일 같이 쿠키 만들고 싶어요', assigneeId: 'all', status: 'open', createdAt: `${today}T15:00:00+09:00`, dueDate: tomorrow, time: '15:00' },
+    { id: 'wish-2', fromId: 'mom', title: '오는 길에 우유 사다 주세요', assigneeId: 'dad', status: 'open', createdAt: `${today}T15:30:00+09:00`, dueDate: today, time: '18:00' },
   ];
   state.investments = [{ id: 'investment-1', title: '가족 투자 공부 기록', invested: 100000, current: 102000, date: lastWeek, note: '직접 입력하는 예시 기록이에요.' }];
   return state;

@@ -29,7 +29,7 @@ export const familyStateSchema = z.object({
   rewards: z.array(z.object({ id, title, cost: z.number().int().min(1).max(1_000_000), emoji: small }).strict()).max(200),
   redemptions: z.array(z.object({ id, rewardId: id, title, cost: z.number().int().min(1).max(1_000_000), memberId: id, date, status: z.enum(['requested', 'preparing', 'given', 'cancelled']), giverId: id.optional() }).strict()).max(3000),
   messages: z.array(z.object({ id, fromId: id, toId: id, text: z.string().trim().min(1).max(3000), kind: z.enum(['message', 'love']), createdAt: timestamp }).strict()).max(5000),
-  wishes: z.array(z.object({ id, fromId: id, title, assigneeId: id, status: z.enum(['open', 'accepted', 'done']), createdAt: timestamp }).strict()).max(1000),
+  wishes: z.array(z.object({ id, fromId: id, title, assigneeId: id, status: z.enum(['open', 'accepted', 'done']), createdAt: timestamp, dueDate: optionalDate.optional(), time: time.optional() }).strict().refine(wish => !wish.time || wish.dueDate !== '', { message: '시간을 정하려면 부탁 날짜도 골라 주세요.', path: ['time'] })).max(1000),
   photos: z.array(z.object({ id, url: z.string().regex(/^\/api\/photos\/[a-zA-Z0-9_-]{1,80}$/), caption: z.string().max(500), date, memberId: id }).strict()).max(1000),
   investments: z.array(z.object({ id, title, invested: money, current: money, date, note: text }).strict()).max(1000),
 }).strict();

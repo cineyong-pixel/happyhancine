@@ -69,6 +69,8 @@ export interface Wish {
   assigneeId: string;
   status: 'open' | 'accepted' | 'done';
   createdAt: string;
+  dueDate?: string;
+  time?: string;
 }
 export interface Photo { id: string; url: string; caption: string; date: string; memberId: string; }
 export interface Investment { id: string; title: string; invested: number; current: number; date: string; note: string; }
