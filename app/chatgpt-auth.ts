@@ -21,8 +21,12 @@ const CALLBACK_PATH = "/callback";
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   // Only Sites authenticates these headers. Never trust client-supplied IDs on Next.js.
-  if (!env.DB) return null;
   const requestHeaders = await headers();
+  if (!env.DB) {
+    const { currentSession, cookieToken } = await import("@/lib/account-core");
+    const user = await currentSession(cookieToken(requestHeaders.get("cookie"),"session"));
+    return user ? {userId:user.id, displayName:user.username, email:"", fullName:null} : null;
+  }
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
   if (!userId || !email) return null;
@@ -97,7 +101,11 @@ function safeDecodeURIComponent(value: string): string | null {
 export async function getFamilyUser() {
   const user=await getChatGPTUser();
   if(!user)return null;
-  const link=await env.DB?.prepare('SELECT id,owner FROM family_invitations WHERE guest=?')
+  if (!env.DB) {
+    const { resolveFamily } = await import("@/lib/account-family");
+    return { ...user, ...await resolveFamily(user.userId) };
+  }
+  const link=await env.DB.prepare('SELECT id,owner FROM family_invitations WHERE guest=?')
     .bind(user.userId).first<{id:string;owner:string}>();
   return {...user,userId:link?.owner??user.userId,scope:link?.id??''};
 }

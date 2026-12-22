@@ -8,9 +8,12 @@ export async function POST(request:Request){
  if(!user)return json({error:'로그인 후 이용해 주세요.'},401);
  if(!checkOrigin(request)||!request.headers.get('content-type')?.includes('application/json'))return json({error:'올바른 요청이 아니에요.'},403);
  const db=env.DB,me=user.userId;
- if(!db)return json({error:'잠시 후 다시 시도해 주세요.'},503);
  try{
  const {action,id,code,label}=JSON.parse(new TextDecoder().decode(await boundedBody(request,2048)));
+ if(!db){
+  try{return await (await import('@/lib/account-family')).familyAction(me,{action,id,code,label})}
+  catch{return json({error:'잠시 후 다시 시도해 주세요.'},503)}
+ }
  const linked=await db.prepare('SELECT id FROM family_invitations WHERE guest=?').bind(me).first();
  if(action==='leave'){
   await db.prepare('DELETE FROM family_invitations WHERE guest=?').bind(me).run();

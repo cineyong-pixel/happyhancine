@@ -4,8 +4,14 @@ export function json(data: unknown, status = 200): Response {
 }
 export function checkOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
-  if (request.headers.get('sec-fetch-site') === 'cross-site') return false;
-  return !origin || origin === new URL(request.url).origin;
+  const site = request.headers.get('sec-fetch-site');
+  if (site && site !== 'same-origin' && site !== 'none') return false;
+  const url = new URL(request.url);
+  // Next may normalize a loopback address or use an internal origin behind a proxy.
+  // Compare against the actual HTTP target, never an arbitrary forwarded host.
+  const host = request.headers.get('host') || url.host;
+  const protocol = process.env.VERCEL === '1' ? 'https:' : url.protocol;
+  return !origin || origin === protocol + '//' + host;
 }
 export async function boundedBody(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const length = Number(request.headers.get('content-length'));

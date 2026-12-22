@@ -12,12 +12,13 @@ import PromiseDetail, {getPartner} from './PromiseDetail';
 import {TrainRide,type RideProps} from './TrainRide';
 import {wishTurn} from '@/lib/wishes';
 import FamilyLink from './FamilyLink';
+import AccountPanel from './AccountPanel';
 import FamilyDirectory, {type AppSection} from './FamilyDirectory';
 import PromiseStory, {promiseMode, type PromiseMode} from './PromiseStory';
 import WishEditor from './WishEditor';
 import {buildWishActivities,type ActivityTask,type ActivityEvent} from '@/lib/wishes';
 type Tab='today'|'promises'|'schedule'|'wallet'|'family'|'porch';
-type Sheet={type:'profile'}|{type:'news'}|{type:'task',item?:Task,kind?:Task['kind']}|{type:'goal',item?:Goal}|{type:'progress',item:Goal}|{type:'event',item?:FamilyEvent,date?:string}|{type:'wish',item?:Wish}|{type:'start'}|{type:'quick'}|{type:'install'}|null;
+type Sheet={type:'account'}|{type:'profile'}|{type:'news'}|{type:'task',item?:Task,kind?:Task['kind']}|{type:'goal',item?:Goal}|{type:'progress',item:Goal}|{type:'event',item?:FamilyEvent,date?:string}|{type:'wish',item?:Wish}|{type:'start'}|{type:'quick'}|{type:'install'}|null;
 const BookHeartIcon=Heart;
 const NAV=[{id:'today',label:'홈',icon:Home},{id:'promises',label:'약속',icon:BookHeartIcon},{id:'wallet',label:'보상기차',icon:TrainFront},{id:'family',label:'우리집',icon:Users}] as const;
 const VALID_VIEWS:Tab[]=['today','promises','schedule','wallet','family','porch'];
@@ -35,7 +36,17 @@ function dueTasks(state:FamilyState,date:string,active='all'):ActivityTask[]{
  return [...overdue,...normal].sort((a,b)=>Number(isDone(a,date))-Number(isDone(b,date))||(a.repeat==='once'?a.date:date).localeCompare(b.repeat==='once'?b.date:date)||Number(!!b.sourceWishId)-Number(!!a.sourceWishId));
 }
 function wishSourceLabel(state:FamilyState,wishId?:string){return state.wishes.find(w=>w.id===wishId)?.dueDate===undefined?'부탁함 · 등록일 기준':'부탁함 연결'}
-export default function FamilyApp({initialView='today',initialSection,previewOnly}:{initialView?:string;initialSection?:string;previewOnly:boolean}){
+type Account = {ready:boolean; smsReady:boolean; username?:string; phoneLinked?:boolean; id?:string};
+export default function FamilyApp({initialView='today',initialSection,previewOnly,account}:{initialView?:string;initialSection?:string;previewOnly:boolean;account?:Account}){
+ const [browsing,setBrowsing]=useState(false);
+ useEffect(()=>{
+   if(!account)return;
+   const onSession=(e:StorageEvent)=>{if(e.key==='moa.session.changed')window.location.reload()};
+   const restored=(e:PageTransitionEvent)=>{if(e.persisted)window.location.reload()};
+   window.addEventListener('storage',onSession);
+   window.addEventListener('pageshow',restored);
+   return ()=>{window.removeEventListener('storage',onSession);window.removeEventListener('pageshow',restored)};
+ },[account]);
  const [state,setState]=useState<FamilyState>(()=>makeDemoState());const [tab,setTab]=useState<Tab>(()=>initialView==='family'&&initialSection==='wishes'?'promises':VALID_VIEWS.includes(initialView as Tab)?initialView as Tab:'today');const [walletTab,setWalletTab]=useState<'money'|'rewards'|'investments'>(initialSection==='train'?'rewards':initialSection==='investments'?'investments':'money');const [familyTab,setFamilyTab]=useState<'home'|'heart'|'wishes'|'album'|'settings'>(['heart','wishes','album','settings'].includes(initialSection||'')?initialSection as 'heart'|'wishes'|'album'|'settings':'home');const [active,setActive]=useState('kid1');
  const [ride,setRide]=useState<Omit<RideProps,'onClose'>|null>(null);
  const [earned,setEarned]=useState<number>();
@@ -47,20 +58,21 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  function acceptState(next:FamilyState){stateRef.current=next;setState(next);setActive(a=>a==='all'||next.members.some(m=>m.id===a)?a:'all')}
  async function load(initial=false){
   if(previewOnly){setLoaded(true);return}
-  const requestedVersion=version.current,sequence=++loadSequence.current;try{const res=await fetch('/api/state',{cache:'no-store'});if(sequence!==loadSequence.current||savingRef.current||requestedVersion!==version.current)return;if(res.status===401){if(!demoRef.current){window.location.reload();return}setAuthorized(false);setConnection('preview');return}if(!res.ok)throw Error();const json=await res.json() as {state:FamilyState|null,version:number,scope?:string};if(sequence!==loadSequence.current||savingRef.current||requestedVersion!==version.current)return;setAuthorized(true);setConnection('ok');if(!initial&&!demoRef.current&&((json.scope||'')!==scope.current||!json.state)){window.location.reload();return}
+  const requestedVersion=version.current,sequence=++loadSequence.current;try{const res=await fetch('/api/state',{cache:'no-store'});if(sequence!==loadSequence.current||savingRef.current||requestedVersion!==version.current)return;if(res.status===401){if(account?.id||!demoRef.current){window.location.reload();return}setAuthorized(false);setConnection('preview');return}if(!res.ok)throw Error();const json=await res.json() as {state:FamilyState|null,version:number,scope?:string};if(sequence!==loadSequence.current||savingRef.current||requestedVersion!==version.current)return;if(account?.id && json.scope?.split(':')[0]!==account.id){window.location.reload();return}
+ setAuthorized(true);setConnection('ok');if(!initial&&!demoRef.current&&((json.scope||'')!==scope.current||!json.state)){window.location.reload();return}
  scope.current=json.scope||'';
  if(json.state){if(!demoRef.current&&version.current===json.version)return;
  if(demoRef.current){let profile='';try{profile=localStorage.getItem('moa.profile.'+scope.current)||''}catch{}setActive(json.state.members.find(m=>m.id===profile)?.id||json.state.members.find(m=>m.role==='child')?.id||'all')}
  version.current=json.version;demoRef.current=false;setDemo(false);acceptState(json.state)}else if(initial){version.current=0;demoRef.current=true;setDemo(true);
   const current=new URL(window.location.href);
-  if(current.searchParams.get('start')==='1'){
+  if(!account&&current.searchParams.get('start')==='1'){
    current.searchParams.delete('start');
    window.history.replaceState(null,'',current.pathname+current.search+current.hash);
    setSheet({type:'start'});
   }
  }}catch{setConnection('offline')}finally{setLoaded(true)}}
  useEffect(()=>{load(true);const focus=()=>{setToday(koreaDate());if(!savingRef.current)load()};window.addEventListener('focus',focus);window.addEventListener('online',focus);const timer=setInterval(focus,30000);const install=(e:Event)=>{e.preventDefault();setInstallEvent(e)};window.addEventListener('beforeinstallprompt',install);if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});return()=>{window.removeEventListener('focus',focus);window.removeEventListener('online',focus);window.removeEventListener('beforeinstallprompt',install);clearInterval(timer)}},[]);
- async function commit(next:FamilyState,real=false,expectedVersion?:number):Promise<boolean>{if(expectedVersion!==undefined&&expectedVersion!==version.current){notify('새 기록이 들어왔어요. 내용을 확인하고 다시 저장해 주세요.');return false}if(savingRef.current){notify('저장 중이에요. 잠시만 기다려 주세요.');return false}if(!next.members.length){notify('가족은 한 명 이상이어야 해요.');return false}for(const m of next.members){if(pointsFor(next,m.id)<0){notify('이미 사용한 도토리가 있어 이 기록은 취소할 수 없어요.');return false}}if(demoRef.current&&!real){acceptState(next);return true}if(!authorized){notify('기록을 저장하려면 먼저 로그인해 주세요.');return false}savingRef.current=true;setSaving(true);try{const res=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','x-moa-family':scope.current},body:JSON.stringify({state:next,version:version.current})});if(res.status===409){savingRef.current=false;await load();notify('다른 기기에서 바뀐 기록을 가져왔어요. 다시 눌러 주세요.');return false}const json=await res.json() as {version?:number,error?:string,message?:string};if(!res.ok){if(res.status===401)setAuthorized(false);if(res.status>=500)setConnection('offline');notify(json.error||json.message||'기록을 저장하지 못했어요.');return false}if(typeof json.version!=='number')throw Error('저장 결과를 확인하지 못했어요. 새로고침 후 확인해 주세요.');version.current=json.version;acceptState(next);demoRef.current=false;setDemo(false);setConnection('ok');return true}catch(err){notify(err instanceof Error?err.message:'저장되지 않았어요. 연결을 확인해 주세요.');setConnection('offline');return false}finally{savingRef.current=false;setSaving(false)}}
+ async function commit(next:FamilyState,real=false,expectedVersion?:number):Promise<boolean>{if(expectedVersion!==undefined&&expectedVersion!==version.current){notify('새 기록이 들어왔어요. 내용을 확인하고 다시 저장해 주세요.');return false}if(savingRef.current){notify('저장 중이에요. 잠시만 기다려 주세요.');return false}if(!next.members.length){notify('가족은 한 명 이상이어야 해요.');return false}for(const m of next.members){if(pointsFor(next,m.id)<0){notify('이미 사용한 도토리가 있어 이 기록은 취소할 수 없어요.');return false}}if(demoRef.current&&!real){acceptState(next);return true}if(!authorized){notify('기록을 저장하려면 먼저 로그인해 주세요.');return false}savingRef.current=true;setSaving(true);try{const res=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','x-moa-family':scope.current},body:JSON.stringify({state:next,version:version.current})});if(res.status===409){savingRef.current=false;await load();notify('다른 기기에서 바뀐 기록을 가져왔어요. 다시 눌러 주세요.');return false}const json=await res.json() as {version?:number,error?:string,message?:string};if(!res.ok){if(res.status===401){setAuthorized(false);if(account?.id)window.location.reload()}if(res.status>=500)setConnection('offline');notify(json.error||json.message||'기록을 저장하지 못했어요.');return false}if(typeof json.version!=='number')throw Error('저장 결과를 확인하지 못했어요. 새로고침 후 확인해 주세요.');version.current=json.version;acceptState(next);demoRef.current=false;setDemo(false);setConnection('ok');return true}catch(err){notify(err instanceof Error?err.message:'저장되지 않았어요. 연결을 확인해 주세요.');setConnection('offline');return false}finally{savingRef.current=false;setSaving(false)}}
  function selectLocation(next:Tab,section?:AppSection){ if(next!=='schedule')setCalendarStart('');
   if(next==='family'&&section==='wishes'){next='promises';}
   setDetailId('');setTab(next);setWalletTab(section==='train'?'rewards':section==='investments'?'investments':'money');
@@ -114,11 +126,40 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  const nav=<nav aria-label="주 메뉴" className="mj-tabs">{NAV.map(n=><button key={n.id} aria-current={n.id===primary?'page':undefined} onClick={()=>primaryNavigate(n.id)}><n.icon size={25} strokeWidth={n.id===primary?2.35:1.95}/>{n.label}</button>)}</nav>;
  const profileButton=<button className="mj-profile" onClick={()=>setSheet({type:'profile'})} aria-label="보는 가족 선택"><Avatar member={currentMember} size={42}/><span>{currentMember?.name||'가족 전체'}</span></button>;
  const startButton=previewOnly
-  ? <button className="mj-start" aria-label="체험 중, 기록은 저장되지 않아요" onClick={()=>setSheet({type:'start'})}>체험 중<span> · 저장 안 됨</span></button>
+  ? <button className="mj-start" aria-label="체험 중, 로그인 또는 회원가입" onClick={()=>setSheet({type:'account'})}>로그인<span> · 회원가입</span></button>
   : isDemo&&loaded&&!(tab==='family'&&familyTab==='settings')?<button className="mj-start" aria-label="예시 둘러보기, 우리 가족 시작하기" onClick={()=>setSheet({type:'start'})}>체험 중<span> · 시작하기</span></button>:null;
  const brand=<button className="mj-brand" onClick={()=>navigate('today')}><img src="/art/logo.webp" alt=""/>{homeName||'모아집'}</button>;
  if(!loaded)return <div className="mj-opening" role="status"><img src="/art/logo.webp" width="66" height="66" alt=""/>모아집</div>;
+ const openAccount=()=>setSheet({type:'account'});
+ const closeSheet=()=>setSheet(null);
+ const accountModal=sheet?.type==='account'&&account&&<Modal title="모아집 계정" onClose={closeSheet}>
+   <AccountPanel {...account} initial={account.username?'account':'login'} onClose={closeSheet}/>
+ </Modal>;
+ if(account && !account.id && account.ready && !browsing) return <main className="ma-entry">
+   <section className="ma-card">
+    <AccountPanel {...account} initial="login" onClose={()=>setBrowsing(true)}/>
+    <button className="ma-link ma-demo" onClick={()=>setBrowsing(true)}>예시 가족으로 체험하기<ChevronRight size={18}/></button>
+   </section>
+ </main>;
+ if(account?.id && isDemo) return <main className="ma-entry mj-app">
+   <section className="ma-card ma-first">
+    <img src="/art/logo.webp" width="68" height="68" alt="모아집"/>
+    <h1>{account.username}님, 반가워요!</h1>
+    {connection==='offline'?<><p>가족 기록을 불러오지 못했어요.</p><button className="ma-main" onClick={()=>load(true)}>다시 불러오기</button></>:<>
+     <p>우리집을 만들거나 가족이 보내 준 초대 코드로 참여해 보세요.</p>
+     <button className="ma-main" onClick={()=>setSheet({type:'start'})}>우리집 만들기</button>
+     <FamilyLink authorized={authorized} isDemo/>
+    </>}
+    <button className="ma-link" onClick={openAccount}>내 계정 · 로그아웃</button>
+    {toast&&<p className="ma-error" role="alert">{toast}</p>}
+   </section>
+   {sheet?.type==='start'&&<StartModal authorized={authorized} saving={saving} onClose={closeSheet} onStart={async next=>{
+     if(await commit(next,true)){switched(next.members.find(m=>m.role==='child')?.id||'all');navigate('today');notify('우리집이 생겼어요!')}
+   }}/>}
+   {accountModal}
+ </main>;
  return <div className="app-shell refined-app mj-app">
+ {accountModal}
  <a className="skip-link" href="#main-content">본문으로 바로가기</a>
  <header className={'mj-bar'+(isStory?' is-story':'')}>
   <div className="mj-bar-inner">
@@ -136,15 +177,17 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  <main id="main-content" key={isDemo?'demo':'family'} className={'mj-content mj-view-'+(tab==='wallet'?walletTab:tab==='family'?familyTab==='home'?'hub':familyTab:tab)}>
  {tab!=='today'&&!isStory&&<div className="mj-desk-title">{!homeName&&<button aria-label="뒤로" onClick={backPage}><ChevronLeft/></button>}<h1>{mainTitle}</h1></div>}
  {connection==='offline'&&<div className="connection-banner">연결을 확인해 주세요. 새 기록은 저장되지 않을 수 있어요.<button onClick={()=>load()}>다시 연결</button></div>}
+ {previewOnly&&tab==='today'&&<p className="ma-sample">체험 중 · 새로고침하면 기록이 사라져요.</p>}
  {tab==='today'&&<Daily state={state} tasks={tasks} events={upcoming} today={today} active={active} saving={saving} onSelect={switched} onToggle={toggle} onOpen={t=>setDetailId(t.id)} onAdd={()=>setSheet({type:'task',kind:'promise'})} go={navigate} onAddWish={()=>setSheet({type:'wish'})} earned={earned}/>}
  {tab==='promises'&&<PromiseStory state={state} tasks={activityState.tasks} today={today} active={active} mode={promiseTab} onMode={mode=>navigate('promises',mode==='list'?undefined:mode)} onAdd={()=>setSheet(promiseTab==='goals'?{type:'goal'}:{type:'task',kind:promiseTab==='rules'?'rule':'promise'})} calendar={<Schedule initialDate={today} state={activityState} active={active} today={today} onAdd={date=>setSheet({type:'event',date})} onEdit={openEvent}/>} onDetail={t=>setDetailId(t.id)} onToggle={toggle} saving={saving} onAddWish={()=>setSheet({type:'wish'})} onOpenWish={openWish} onSaveWish={item=>commit({...state,wishes:state.wishes.map(w=>w.id===item.id?item:w)},false,renderVersion)} renderGoal={g=><GoalCard goal={g} state={state} onEdit={()=>setSheet({type:'goal',item:g})} onProgress={()=>setSheet({type:'progress',item:g})}/>}/>}
  {tab==='schedule'&&<Schedule initialDate={calendarStart||today} state={activityState} active={active} today={today} onAdd={date=>setSheet({type:'event',date})} onEdit={openEvent}/>}
  {tab==='wallet'&&<Wallet key={walletTab} initialTab={walletTab} onStartFamily={previewOnly?undefined:()=>setSheet({type:'start'})} onEarnAcorns={id=>{switched(id);navigate('promises')}} onSchedule={date=>{setCalendarStart(date);navigate('schedule')}} onAlbum={()=>navigate('family','album')} onSelectMember={switched} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>}
  {tab==='family'&&(familyTab==='home'?<FamilyDirectory state={state} active={active} onSelect={id=>{switched(id);navigate('today')}} onQuick={()=>setSheet({type:'quick'})} onNavigate={navigate} onInstall={()=>setSheet({type:'install'})}/>:<>
+ {familyTab==='settings'&&account&&<button className="mj-connect" onClick={openAccount}><Users size={20}/>{account.username?'내 계정 · '+account.username:'로그인 · 회원가입'}</button>}
  {familyTab==='settings'&&!previewOnly&&<><FamilyLink authorized={authorized} isDemo={isDemo}/>{isDemo&&<button className="mj-do" onClick={()=>setSheet({type:'start'})}>우리 가족 시작하기</button>}</>}
  <Family key={familyTab} embedded onBack={()=>navigate('family')} initialTab={familyTab} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>
  </>)}
- {tab==='porch'&&<FrontDoor previewOnly={previewOnly} state={state} activeMemberId={active} isDemo={isDemo} authorized={authorized} onStartFamily={()=>setSheet({type:'start'})} notify={notify}/>}
+ {tab==='porch'&&<FrontDoor previewOnly={!!account||previewOnly} state={state} activeMemberId={active} isDemo={!!account||isDemo} authorized={authorized} onStartFamily={()=>setSheet({type:'start'})} notify={notify}/>}
  </main>
  <div className="mj-dock">{nav}</div>
  {selectedTask&&<PromiseDetail state={state} task={selectedTask} today={today} saving={saving} onClose={()=>setDetailId('')} onToggle={toggle} onEdit={openTask} onDelete={removeTask} onMessage={()=>navigate('family','heart')}/>}
@@ -153,7 +196,8 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
   <div className="mj-identities">{[undefined,...state.members].map(m=><button key={m?.id||'all'} aria-pressed={(m?.id||'all')===active} onClick={()=>switched(m?.id||'all')}><Avatar member={m} size={56}/><span>{m?.name||'가족 전체'}</span></button>)}</div>
   <button className="mj-connect" onClick={()=>navigate('family','settings')}><Settings size={20}/>{previewOnly?'가족 관리':'가족 관리 · 초대'}</button>
   {isDemo&&!previewOnly&&<button className="mj-do" onClick={()=>setSheet({type:'start'})}>우리 가족 시작하기</button>}
-  {!isDemo&&<a className="mj-logout" target="_top" href="/signout-with-chatgpt?return_to=%2F">로그아웃</a>}
+  {account&&<button className="mj-connect" onClick={openAccount}><Users size={20}/>{account.username?'내 계정 · 로그아웃':'로그인 · 회원가입'}</button>}
+  {!account&&!isDemo&&<a className="mj-logout"  target="_top" href="/signout-with-chatgpt?return_to=%2F">로그아웃</a>}
  </Modal>}
  {sheet?.type==='news'&&<Modal title="가족 소식" onClose={()=>setSheet(null)}>
  <div className="mj-home-info">

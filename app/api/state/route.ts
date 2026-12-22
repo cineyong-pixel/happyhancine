@@ -9,8 +9,8 @@ const MAX_STATE_BYTES = 1024 * 1024;
 export async function GET() {
   const user = await getFamilyUser();
   if (!user) return json({ error: '가족 기록을 보려면 로그인해 주세요.' }, 401);
-  if (!env.DB) return json({ error: '저장 공간을 준비하고 있어요. 잠시 후 다시 시도해 주세요.' }, 503);
   try {
+    if (!env.DB) return await (await import('@/lib/account-family')).readFamily(user);
     const row = await env.DB.prepare('SELECT state_json, version FROM family_states WHERE user_id = ?').bind(user.userId).first<{ state_json: string; version: number }>();
     return json({ ...(user.scope?{scope:user.scope}:{}),state: row ? JSON.parse(row.state_json) : null, version: row?.version ?? 0 });
   } catch {
@@ -24,7 +24,6 @@ export async function PUT(request: Request) {
   if ((user.scope||'') !== (request.headers.get('x-moa-family')||'')) return json({error:'가족 연결이 바뀌었어요. 새로고침해 주세요.'},409);
   if (!checkOrigin(request)) return json({ error: '이 앱 안에서 다시 시도해 주세요.' }, 403);
   if (!request.headers.get('content-type')?.includes('application/json')) return json({ error: '기록 형식이 올바르지 않아요.' }, 415);
-  if (!env.DB) return json({ error: '저장 공간을 준비하고 있어요. 잠시 후 다시 시도해 주세요.' }, 503);
   let data: unknown;
   try {
     const bytes = await boundedBody(request, MAX_STATE_BYTES);
@@ -37,14 +36,21 @@ export async function PUT(request: Request) {
   const { state, version } = parsed.data;
   const relationshipError = validateRelationships(state);
   if (relationshipError) return json({ error: relationshipError }, 400);
-  const now = new Date().toISOString();
   try {
-    const result = version === 0
-      ? await env.DB.prepare('INSERT INTO family_states (user_id, state_json, version, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(user_id) DO NOTHING').bind(user.userId, JSON.stringify(state), now).run()
-      : await env.DB.prepare('UPDATE family_states SET state_json = ?, version = version + 1, updated_at = ? WHERE user_id = ? AND version = ?').bind(JSON.stringify(state), now, user.userId, version).run();
-    if (result.meta.changes !== 1) return json({ error: '다른 창에서 가족 기록이 바뀌었어요. 새로고침 후 다시 시도해 주세요.', code: 'VERSION_CONFLICT' }, 409);
+    const saved = !env.DB
+      ? await (await import('@/lib/account-family')).saveFamily(user, state, version)
+      : await saveSitesFamily(env.DB, user.userId, JSON.stringify(state), version);
+    if (!saved) return json({ error: '다른 창에서 가족 기록이 바뀌었어요. 새로고침 후 다시 시도해 주세요.', code: 'VERSION_CONFLICT' }, 409);
     return json({ version: version + 1 });
   } catch {
     return json({ error: '저장하지 못했어요. 입력 내용은 그대로 두고 다시 시도해 주세요.' }, 500);
   }
+}
+
+async function saveSitesFamily(db: D1Database, userId: string, serialized: string, version: number) {
+  const now = new Date().toISOString();
+  const result = version === 0
+    ? await db.prepare('INSERT INTO family_states (user_id, state_json, version, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(user_id) DO NOTHING').bind(userId, serialized, now).run()
+    : await db.prepare('UPDATE family_states SET state_json = ?, version = version + 1, updated_at = ? WHERE user_id = ? AND version = ?').bind(serialized, now, userId, version).run();
+  return result.meta.changes === 1;
 }

@@ -1,3 +1,3 @@
-// Next.js has no Sites identity gateway, D1 database or R2 bucket.
-// Keep these bindings absent so the server cannot accept or persist family data.
+// Native Next.js uses the account session and PostgreSQL, never Sites headers.
+// D1 and R2 are available only when built for Cloudflare Workers.
 export const env: Cloudflare.Env = {};
