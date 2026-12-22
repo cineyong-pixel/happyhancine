@@ -53,7 +53,8 @@ export default defineConfig(async ({ command }) => {
         : {}),
     },
     plugins: [
-      vinext(),
+      // Use native Worker bindings here. The Next.js config aliases them for Vercel.
+      vinext({ nextConfig: {} }),
       sites({ mockAuth: !managedLinux }),
       connectorPreview(),
       cloudflare({
