@@ -204,6 +204,29 @@ async function reset(password:unknown, raw:string, ip:string) {
   return updated ? signedOut() : expired();
 }
 
+// Limit production diagnostics to stable support codes. Never log the error
+// object, SQL, phone, password, request payload or connection URL.
+function serviceFailure(error:unknown) {
+  const {code, message}=error instanceof Error ? error as Error & {code?:string} : {code:'',message:''};
+  const kinds = [
+    ['01', /SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT_LOCALLY|self.signed|unable to verify/i],
+    ['02', /CERT_|TLS_|SSL_/],
+    ['03', /CONNECT_TIMEOUT|ETIMEDOUT|timeout/i],
+    ['04', /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ECONNRESET|ENETUNREACH/],
+    ['05', /28P01|password authentication failed|invalid password|authentication failed/i],
+    ['06', /tenant or user not found|user not found|tenant not found/i],
+    ['07', /42501|permission denied/i],
+    ['08', /ERR_INVALID_URL|Invalid database configuration/],
+    ['09', /42P01|42703|does not exist/i],
+    ['10', /SMS unavailable/],
+    ['11', /CONNECTION_CLOSED|connection terminated|connection closed/i],
+    ['12', /XX000|XXS00|28[0-9]{3}/],
+  ] as const;
+  const ref = kinds.find(([,pattern])=>pattern.test((code??'')+' '+message))?.[0]??'00';
+  console.error('Moajip account service',ref,code && /^[A-Z0-9_]{3,52}$/.test(code)?code:'UNKNOWN');
+  return fail('지금은 처리할 수 없어요. 잠시 후 다시 시도해 주세요. (M'+ref+')',503);
+}
+
 export async function handleAccount(request:Request): Promise<Response> {
   if (!checkOrigin(request) || !request.headers.get('origin') ||
       request.headers.get('content-type')?.split(';')[0].trim()!=='application/json')
@@ -238,6 +261,6 @@ export async function handleAccount(request:Request): Promise<Response> {
     return fail('요청을 확인해 주세요.');
   } catch(err) {
     if (err instanceof Throttled) return fail('시도 횟수가 많아요. 잠시 후 다시 시도해 주세요.',429);
-    return fail('지금은 처리할 수 없어요. 잠시 후 다시 시도해 주세요.',503);
+    return serviceFailure(err);
   }
 }
