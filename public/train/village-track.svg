@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="280" viewBox="0 0 900 280" role="img" aria-label="작은 집과 도토리나무, 조용한 역을 지나는 모아집 마을 철길"><title>작은 집과 도토리나무, 조용한 역을 지나는 모아집 마을 철길</title><rect width="900" height="280" rx="0" fill="#FAF8EF"/>
+<circle cx="684" cy="46" r="19" fill="#F3E1AF"/>
+<path d="M114 48c4-13 19-15 27-6 14-9 29-1 27 11h-57c-4 0-4-5 3-5Zm386-21c3-9 14-12 21-6 10-7 21-1 22 8h-43c-3 0-4-2 0-2Z" fill="#EDEEE3"/>
+<path d="M0 151C89 96 164 111 244 147c89-58 169-56 250-9 94-47 181-46 271 1 54-31 94-35 135-21v106H0Z" fill="#E9EEDD"/>
+<path d="M0 179c104-37 204-22 295-7 103-34 224-27 322-1 104-29 198-21 283 8v101H0Z" fill="#E2E9D5"/>
+<path d="M0 225c127-8 271-11 450-11s323 3 450 11v55H0Z" fill="#F1EDDE"/>
+<!-- Soft orchard trees. -->
+<g><path d="M51 121v67" stroke="#9C9B76" stroke-width="7" stroke-linecap="round"/>
+<path d="M49 161 33 148m19 1 16-16" stroke="#9C9B76" stroke-width="4" stroke-linecap="round"/>
+<path d="M25 109c-6-15 6-29 20-27 9-18 35-14 38 6 18 3 25 25 12 39-9 13-30 15-45 10-25 6-41-12-25-28Z" fill="#ACC29A"/>
+<circle cx="43" cy="111" r="4" fill="#D7B67E"/><circle cx="70" cy="99" r="4" fill="#D7B67E"/><circle cx="74" cy="123" r="4" fill="#D7B67E"/>
+<path d="M843 111v73" stroke="#9C9B76" stroke-width="7" stroke-linecap="round"/>
+<path d="M841 147 826 132m18 24 15-14" stroke="#9C9B76" stroke-width="4" stroke-linecap="round"/>
+<path d="M812 101c-2-18 14-29 29-23 16-13 38-3 38 15 20 7 22 29 7 42-12 9-29 8-41 4-22 5-43-9-33-38Z" fill="#B2C79F"/>
+<circle cx="834" cy="101" r="4" fill="#DAB983"/><circle cx="865" cy="117" r="4" fill="#DAB983"/></g>
+<!-- Small houses carry the brand palette without borrowing an existing game's shapes. -->
+<g><rect x="124" y="128" width="77" height="56" rx="5" fill="#F9F0D8"/>
+<path d="m116 130 44-38q3-3 6 0l43 38Z" fill="#DBA186"/><path d="M122 130h81" stroke="#C79077" stroke-width="3" stroke-linecap="round"/>
+<rect x="135" y="140" width="16" height="17" rx="3" fill="#BED0AE"/><path d="M143 141v15m-7-8h14" stroke="#F8F4E4" stroke-width="1.5"/>
+<rect x="169" y="148" width="19" height="36" rx="8" fill="#B3C49D"/><circle cx="182" cy="167" r="1.6" fill="#718064"/>
+<path d="M182 103v-13h9v20" fill="#C49078"/>
+<rect x="716" y="126" width="77" height="58" rx="5" fill="#F4E6D0"/>
+<path d="m706 129 44-36q5-4 10 0l43 36Z" fill="#A0B691"/><path d="M713 130h84" stroke="#8BA17D" stroke-width="3" stroke-linecap="round"/>
+<rect x="727" y="143" width="16" height="17" rx="3" fill="#E5C19B"/><path d="M735 144v15m-7-8h14" stroke="#FFF9E9" stroke-width="1.5"/>
+<rect x="760" y="149" width="19" height="35" rx="8" fill="#DBAE8E"/><circle cx="773" cy="168" r="1.6" fill="#967E5F"/></g>
+<!-- A quiet little station; the clock has no lettering or numbers. -->
+<g><rect x="362" y="111" width="138" height="77" rx="6" fill="#FBF4E1"/>
+<path d="M351 115 373 87h116l22 28Z" fill="#78936F"/><path d="M357 116h148" stroke="#627F5B" stroke-width="4" stroke-linecap="round"/>
+<rect x="378" y="130" width="27" height="29" rx="5" fill="#C7D6B7"/><path d="M391.5 132v25m-12-13h24" stroke="#F7F2DD" stroke-width="2"/>
+<rect x="455" y="130" width="27" height="29" rx="5" fill="#C7D6B7"/><path d="M468.5 132v25m-12-13h24" stroke="#F7F2DD" stroke-width="2"/>
+<path d="M418 188v-46a13 13 0 0 1 26 0v46Z" fill="#DDB791"/><path d="M431 144v39" stroke="#C8A57F" stroke-width="1.5"/>
+<circle cx="431" cy="107" r="11" fill="#F7F1D9" stroke="#D4D3B4" stroke-width="1.5"/><path d="M431 100v7l5 3" stroke="#758769" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M356 189h150" stroke="#C9C9AE" stroke-width="6" stroke-linecap="round"/>
+<path d="M344 166h-30m3 0v17m23-17v17m-25-11h27" stroke="#ABAA86" stroke-width="3" stroke-linecap="round"/>
+<path d="M519 156v32m0-32h22v14h-22" fill="#E8C7A5" stroke="#B0AD86" stroke-width="2.5" stroke-linejoin="round"/>
+</g>
+<!-- Sparse flowers and hedges sit behind the clear track. -->
+<path d="M94 184c-5-14 15-22 22-10 9-16 28-8 27 5 14-9 27 2 23 10H95Z" fill="#BDD0A9"/>
+<path d="M615 188c-3-14 13-21 21-11 9-14 25-8 25 4 11-7 25 3 21 10h-66Z" fill="#BDCEA7"/>
+<path d="M228 173v19m-8-7 8 7 8-9m432-10v19m-8-7 8 7 8-9" fill="none" stroke="#A1B18D" stroke-width="2" stroke-linecap="round"/>
+<circle cx="228" cy="172" r="4" fill="#E1B69A"/><circle cx="668" cy="172" r="4" fill="#E3C47D"/>
+<!-- A level middle section supports horizontal CSS train animation. Curves are at the edges. -->
+<path d="M-18 260c85-31 137-40 214-40h508c77 0 129 9 214 40" stroke="#DDD3BB" stroke-width="19" fill="none" stroke-linecap="round"/>
+<path d="M21 235.7v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(-12.0 21 244.7)"/><path d="M51 228.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(-9.9 51 237.0)"/><path d="M81 221.7v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(-7.9 81 230.7)"/><path d="M111 216.8v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(-5.8 111 225.8)"/><path d="M141 213.4v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(-3.8 141 222.4)"/><path d="M171 211.5v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(-1.7 171 220.5)"/><path d="M201 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 201 220.0)"/><path d="M231 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 231 220.0)"/><path d="M261 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 261 220.0)"/><path d="M291 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 291 220.0)"/><path d="M321 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 321 220.0)"/><path d="M351 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 351 220.0)"/><path d="M381 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 381 220.0)"/><path d="M411 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 411 220.0)"/><path d="M441 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 441 220.0)"/><path d="M471 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 471 220.0)"/><path d="M501 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 501 220.0)"/><path d="M531 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 531 220.0)"/><path d="M561 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 561 220.0)"/><path d="M591 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 591 220.0)"/><path d="M621 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 621 220.0)"/><path d="M651 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 651 220.0)"/><path d="M681 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.0 681 220.0)"/><path d="M711 211.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(0.5 711 220.0)"/><path d="M741 212.1v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(2.5 741 221.1)"/><path d="M771 214.6v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(4.6 771 223.6)"/><path d="M801 218.6v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(6.7 801 227.6)"/><path d="M831 224.0v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(8.7 831 233.0)"/><path d="M861 230.9v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(10.8 861 239.9)"/><path d="M891 239.3v19" stroke="#BBB69A" stroke-width="5" stroke-linecap="round" transform="rotate(12.8 891 248.3)"/><path d="M-18 255c85-31 137-40 214-40h508c77 0 129 9 214 40" stroke="#909C83" stroke-width="2.3" fill="none"/>
+<path d="M-18 266c85-31 137-40 214-40h508c77 0 129 9 214 40" stroke="#909C83" stroke-width="2.3" fill="none"/>
+<path d="m107 262 4-7m-4 7-3-8m3 8 7-1m680 0 4-7m-4 7-3-8m3 8 7-1" stroke="#B5BE9E" stroke-width="2" stroke-linecap="round"/>
+</svg>

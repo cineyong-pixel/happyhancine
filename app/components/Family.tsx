@@ -58,7 +58,7 @@ export default function Family({ state, activeMemberId, onChange, notify, isDemo
     await commit({ ...state, members: editId ? state.members.map(m => m.id === editId ? member : m) : [...state.members, member] }, `${name}의 프로필을 저장했어요.`);
   }
   function memberReferenced(id: string) {
-    return state.tasks.some(t => t.memberId === id) || state.goals.some(t => t.memberId === id) || state.events.some(t => t.memberId === id) || state.transactions.some(t => t.memberId === id) || state.redemptions.some(t => t.memberId === id) || state.messages.some(t => t.fromId === id || t.toId === id) || state.wishes.some(t => t.fromId === id || t.assigneeId === id) || state.photos.some(t => t.memberId === id);
+    return state.tasks.some(t => t.memberId === id) || state.goals.some(t => t.memberId === id) || state.events.some(t => t.memberId === id) || state.transactions.some(t => t.memberId === id) || state.redemptions.some(t => t.memberId === id || t.giverId === id) || state.messages.some(t => t.fromId === id || t.toId === id) || state.wishes.some(t => t.fromId === id || t.assigneeId === id) || state.photos.some(t => t.memberId === id);
   }
   async function savePhoto(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return; const form = new FormData(event.currentTarget);

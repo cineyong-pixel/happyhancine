@@ -27,7 +27,7 @@ export const familyStateSchema = z.object({
   events: z.array(z.object({ id, title, date, time, endTime: time, memberId: id, note: text }).strict()).max(3000),
   transactions: z.array(z.object({ id, memberId: id, type: z.enum(['income', 'expense', 'saving', 'withdraw']), amount: money.refine(v => v > 0), note: z.string().max(300), date }).strict()).max(5000),
   rewards: z.array(z.object({ id, title, cost: z.number().int().min(1).max(1_000_000), emoji: small }).strict()).max(200),
-  redemptions: z.array(z.object({ id, rewardId: id, title, cost: z.number().int().min(1).max(1_000_000), memberId: id, date, status: z.enum(['requested', 'given']) }).strict()).max(3000),
+  redemptions: z.array(z.object({ id, rewardId: id, title, cost: z.number().int().min(1).max(1_000_000), memberId: id, date, status: z.enum(['requested', 'preparing', 'given', 'cancelled']), giverId: id.optional() }).strict()).max(3000),
   messages: z.array(z.object({ id, fromId: id, toId: id, text: z.string().trim().min(1).max(3000), kind: z.enum(['message', 'love']), createdAt: timestamp }).strict()).max(5000),
   wishes: z.array(z.object({ id, fromId: id, title, assigneeId: id, status: z.enum(['open', 'accepted', 'done']), createdAt: timestamp }).strict()).max(1000),
   photos: z.array(z.object({ id, url: z.string().regex(/^\/api\/photos\/[a-zA-Z0-9_-]{1,80}$/), caption: z.string().max(500), date, memberId: id }).strict()).max(1000),
@@ -55,6 +55,7 @@ export function validateRelationships(state: FamilyState): string | null {
   const rewardIds = new Set(state.rewards.map(item => item.id));
   for (const item of state.redemptions) {
     if (!rewardIds.has(item.rewardId)) return '이미 신청한 선물은 선물 목록에 남겨 주세요.';
+    if (item.giverId !== undefined && !members.has(item.giverId)) return '선물을 준비해 줄 가족을 확인해 주세요.';
   }
   for (const task of state.tasks) {
     if (new Set(task.completions).size !== task.completions.length) return '같은 날의 완료 기록이 중복되어 있어요.';

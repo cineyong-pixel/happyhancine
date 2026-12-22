@@ -51,7 +51,8 @@ export interface Redemption {
   cost: number;
   memberId: string;
   date: string;
-  status: 'requested' | 'given';
+  status: 'requested' | 'preparing' | 'given' | 'cancelled';
+  giverId?: string;
 }
 export interface Message {
   id: string;

@@ -87,8 +87,8 @@ export function todayTasks(state: FamilyState, date: string, memberId = 'all'): 
   });
 }
 
-export function pointsFor(state: FamilyState, memberId: string): number {
-  const today = koreaDate();
+export function pointsFor(state: FamilyState, memberId: string, asOfDate: string = koreaDate()): number {
+  const today = asOfDate;
   const earned = state.tasks
     .filter(task => task.memberId !== 'all' && (memberId === 'all' || task.memberId === memberId))
     .reduce((sum, task) => {
@@ -101,7 +101,7 @@ export function pointsFor(state: FamilyState, memberId: string): number {
       return sum + Math.min(dates.length, task.repeat === 'once' ? 1 : Infinity) * task.points;
     }, 0);
   const spent = state.redemptions
-    .filter(item => memberId === 'all' || item.memberId === memberId)
+    .filter(item => item.status !== 'cancelled' && (memberId === 'all' || item.memberId === memberId))
     .reduce((sum, item) => sum + item.cost, 0);
   return earned - spent;
 }

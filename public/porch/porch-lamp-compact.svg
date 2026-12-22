@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="300" viewBox="280 0 340 300" fill="none" role="img" aria-label="따뜻한 전구와 현관 엽서"><title>따뜻한 전구와 현관 엽서</title><defs>
+<radialGradient id="porch-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(460 112) rotate(90) scale(111 119)"><stop stop-color="#FFE3A4" stop-opacity=".51"/><stop offset=".42" stop-color="#F8D898" stop-opacity=".17"/><stop offset="1" stop-color="#F1CD8D" stop-opacity="0"/></radialGradient>
+<linearGradient id="porch-light" x1="460" y1="112" x2="460" y2="285" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE6AC" stop-opacity=".16"/><stop offset="1" stop-color="#FFE6AC" stop-opacity="0"/></linearGradient>
+<linearGradient id="porch-glass" x1="448" y1="84" x2="478" y2="134" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF9E6"/><stop offset=".7" stop-color="#FFE5AD"/><stop offset="1" stop-color="#F4CD83"/></linearGradient>
+</defs>
+<ellipse cx="460" cy="112" rx="119" ry="111" fill="url(#porch-glow)"/>
+<path d="M444 120 352 286h214L476 120Z" fill="url(#porch-light)"/><!-- Blank, clipped postcards. All messaging belongs to the interface. -->
+<path d="M298 146c64 20 136 30 205 28 35-1 70-7 104-16" stroke="#B2AA91" stroke-width="1.6" stroke-linecap="round"/>
+<g transform="rotate(-9 365 209)">
+<rect x="316" y="175" width="99" height="69" rx="4" fill="#263F31" fill-opacity=".055" transform="translate(1 3)"/>
+<rect x="316" y="175" width="99" height="69" rx="4" fill="#F4DDCE" stroke="#DDC9BA" stroke-width=".8"/>
+<path d="M325 232h80" stroke="#C6AC93" stroke-opacity=".23" stroke-width=".7"/>
+<rect x="358" y="166" width="8" height="19" rx="2" fill="#B4A185"/>
+<path d="M362 168v15" stroke="#D3C1A5" stroke-width="1.2" stroke-linecap="round"/>
+</g>
+<g transform="rotate(8 551 211)">
+<rect x="501" y="177" width="100" height="69" rx="4" fill="#263F31" fill-opacity=".055" transform="translate(1 3)"/>
+<rect x="501" y="177" width="100" height="69" rx="4" fill="#E6EBDE" stroke="#CBD4C0" stroke-width=".8"/>
+<path d="M510 234h81" stroke="#A0B193" stroke-opacity=".24" stroke-width=".7"/>
+<rect x="547" y="166" width="8" height="20" rx="2" fill="#B4A185"/>
+<path d="M551 168v16" stroke="#D3C1A5" stroke-width="1.2" stroke-linecap="round"/>
+</g>
+<g transform="rotate(-2 456 226)">
+<rect x="398" y="188" width="116" height="79" rx="5" fill="#263F31" fill-opacity=".065" transform="translate(0 4)"/>
+<rect x="398" y="188" width="116" height="79" rx="5" fill="#FFFBEE" stroke="#DED7C6" stroke-width=".85"/>
+<rect x="406" y="196" width="100" height="63" rx="2" stroke="#E6E0D3" stroke-width=".65"/>
+<rect x="449" y="174" width="8" height="23" rx="2" fill="#869379"/>
+<path d="M453 177v17" stroke="#B7C1AA" stroke-width="1.2" stroke-linecap="round"/>
+</g><!-- A single gently curved cable comes from above. -->
+<path d="M529-8c-2 20-37 24-54 41-12 12-15 25-15 42" stroke="#99A58D" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M447 78h26v12h-26Z" fill="#6F8067"/>
+<path d="M449 81h22m-22 4h22" stroke="#A0AF91" stroke-width="1.1" stroke-linecap="round"/>
+<path d="M451 89c-1 3-4 6-7 10-11 16-5 35 16 36 21-1 27-20 16-36-3-4-6-7-7-10Z" fill="url(#porch-glass)" stroke="#D6BD83" stroke-width="1"/>
+<path d="M448 102c-4 5-6 12-3 18" stroke="#FFFDF5" stroke-opacity=".84" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M454 90v22m12-22v22m-12 0 3 5 3-5 3 5 3-5" stroke="#C58E3D" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M456 134h8" stroke="#D7BA79" stroke-width="1" stroke-linecap="round"/></svg>
