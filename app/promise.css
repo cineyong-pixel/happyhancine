@@ -151,3 +151,22 @@
  .mp-hero{border-radius:16px}
 }
 @media(prefers-reduced-motion:reduce){.mp-progress i{transition:none}}
+
+/* Keep completed work off the checklist while preserving the family's records. */
+.mp-cleared,.mp-archive-item,.mp-cleared button {
+  display:flex; align-items:center; gap:8px;
+}
+.mp-cleared {
+  background:#f0f8ed; color:#295f42; min-height:68px; border-radius:18px;
+  padding:12px 14px; font-size:16px; font-weight:750; flex-wrap:wrap;
+}
+.mp-cleared button {margin-left:auto; min-height:44px; font-weight:800;}
+.mp-archive {margin:12px 0; padding:0 14px; border:1px solid #eddfd6; border-radius:16px;}
+.mp-archive summary,.mp-show-finished,.mp-history-action {
+  cursor:pointer; min-height:44px; font-size:15px; font-weight:750; color:#865032; padding-block:12px;
+}
+.mp-archive-item {justify-content:space-between; border-top:1px solid #f2e9e3; padding:10px 0;}
+.mp-archive-item small {display:block; font-size:14px; color:#735d4f; margin-top:3px;}
+.mp-archive-item button,.mp-show-finished {color:#963b26; padding:10px 12px; background:#fff1ea; border-radius:14px; font-size:15px; font-weight:750; flex:none; min-height:44px;}
+.mp-history-action {padding-block:8px;text-decoration:underline;text-underline-offset:3px;}
+.mp-inbox .mp-show-finished {display:block;margin:10px 0 10px auto;}

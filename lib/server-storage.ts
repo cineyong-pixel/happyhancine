@@ -45,7 +45,11 @@ export function serverStorage() {
       const path = 'object/' + bucket + '/' + checkPath(key);
       await checkPrivateBucket();
       const response = await request(path, {
-        method: 'POST', body: Uint8Array.from(content),
+        method: 'POST',
+        // Avoid copying a whole camera file twice. Never send a pooled
+        // Buffer's underlying allocation or bytes outside the supplied view.
+        body: content.buffer instanceof ArrayBuffer && content.byteOffset === 0 &&
+          content.byteLength === content.buffer.byteLength ? content.buffer : Uint8Array.from(content),
         headers: { 'Content-Type': mime, 'x-upsert': 'false', 'Cache-Control': 'max-age=0' },
       });
       await response.body?.cancel();

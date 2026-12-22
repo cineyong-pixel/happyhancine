@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, Clock3, Heart, House, LampCeiling, Lightbulb, LockKeyhole, Mail, MailOpen, RefreshCw, Sparkles, Users, X } from 'lucide-react';
+import { readChoice, rememberChoice, restoreViewer } from '@/lib/viewer';
 import type { FamilyState } from '@/lib/types';
 import { PRESET_POSTCARDS, type PorchLight, type Postcard, type PrivatePorchResponse, type PublicPorchResponse } from '@/lib/porch';
 
-type Props = { familyScope?: string; previewOnly: boolean; state: FamilyState; activeMemberId: string; isDemo: boolean; authorized: boolean; onStartFamily: () => void; notify: (text: string) => void };
+type Props = { preferenceKey: string; familyScope?: string; previewOnly: boolean; state: FamilyState; activeMemberId: string; isDemo: boolean; authorized: boolean; onStartFamily: () => void; notify: (text: string) => void };
 type Tab = 'mine' | 'neighbors' | 'mail';
 type Sheet = { kind: 'on' } | { kind: 'off'; light: PorchLight } | { kind: 'send'; lightId: string } | { kind: 'read'; card: Postcard } | null;
 const SIGN_IN = '/signin-with-chatgpt?return_to=%2F%3Fview%3Dporch';
@@ -30,7 +31,8 @@ async function porchRequest<T>(path: string, init: RequestInit = {}): Promise<T>
 
 function Dialog({ title, children, onClose, busy }: { title: string; children: ReactNode; onClose: () => void; busy: boolean }) {
   const node = useRef<HTMLDivElement>(null), titleId = useId();
-  const current = useRef({ onClose, busy }); current.current = { onClose, busy };
+  const current = useRef({ onClose, busy });
+  useLayoutEffect(() => { current.current = { onClose, busy }; }, [onClose,busy]);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -67,7 +69,7 @@ function samplePrivate(targetId: string): PrivatePorchResponse {
   return { lights: [{ id: 'sample-house-light', targetId, createdAt, expiresAt: new Date(now + 1000 * 60 * 60 * 23).toISOString(), closedAt: null, status: 'on' }], cards: ['held-on', 'good-news', 'take-a-breath'].map((messageId, index) => ({ id: `sample-card-${index}`, lightId: 'sample-house-light', targetId, messageId, createdAt: new Date(now - 1000 * 60 * (20 - index * 5)).toISOString(), seenAt: index === 2 ? createdAt : null })), unreadCount: 2, serverTime: new Date(now).toISOString() };
 }
 
-export default function FrontDoor({ familyScope, previewOnly, state, activeMemberId, isDemo, authorized, onStartFamily, notify }: Props) {
+export default function FrontDoor({ preferenceKey, familyScope, previewOnly, state, activeMemberId, isDemo, authorized, onStartFamily, notify }: Props) {
   const [tab, setTab] = useState<Tab>('mine');
   const [publicData, setPublicData] = useState<PublicPorchResponse | null>(null);
   const [privateData, setPrivateData] = useState<PrivatePorchResponse | null>(null);
@@ -75,19 +77,25 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
   const [publicError, setPublicError] = useState(''), [privateError, setPrivateError] = useState('');
   const [authLost, setAuthLost] = useState(false);
   const [sample, setSample] = useState(isDemo);
-  useEffect(()=>{if(!isDemo)setSample(false)},[isDemo]);
   const [sampleHouse, setSampleHouse] = useState<PrivatePorchResponse | null>(()=>isDemo?samplePrivate('all'):null);
   const [sampleOutside, setSampleOutside] = useState<PublicPorchResponse>({ lights: [{ id: 'sample-neighbor-one' }, { id: 'sample-neighbor-two' }], sentLightIds: [], remainingToday: 10 });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [targetId, setTargetId] = useState(activeMemberId);
-  const [mailFilter, setMailFilter] = useState(activeMemberId);
+  // Remount only when the viewer or household changes. A background refresh
+  // returns new member objects, not a new preference.
+  const [selectedTarget, setSelectedTarget] = useState(() =>
+    restoreViewer(state.members, readChoice(preferenceKey), activeMemberId));
+  const mailFilter = restoreViewer(state.members, selectedTarget, activeMemberId);
+  function selectTarget(id: string) {
+    setSelectedTarget(id);
+    rememberChoice(preferenceKey, id);
+  }
   const [selectedMessageId, setSelectedMessageId] = useState<string>(PRESET_POSTCARDS[0].id);
   const [busy, setBusy] = useState(false), [actionError, setActionError] = useState('');
-  const [now, setNow] = useState(Date.now()), [serverOffset, setServerOffset] = useState(0);
+  const [now, setNow] = useState(()=>Date.now()), [serverOffset, setServerOffset] = useState(0);
   const privateSeq = useRef(0), publicSeq = useRef(0), busyRef = useRef(false), mounted = useRef(true);
   const scopeHeaders: Record<string, string> = familyScope ? { 'x-moa-family': familyScope } : {};
   const canUsePrivate = authorized && !isDemo;
-  const privateAllowed = useRef(canUsePrivate); privateAllowed.current = canUsePrivate;
   const currentPrivate = sample ? sampleHouse : canUsePrivate && !authLost ? privateData : null;
   const currentPublic = sample ? sampleOutside : publicData;
   const adjustedNow = now + (sample ? 0 : serverOffset);
@@ -95,18 +103,17 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
   const previousLights = (currentPrivate?.lights ?? []).filter(light => !isLightOn(light, adjustedNow));
   const cards = (currentPrivate?.cards ?? []).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const filteredCards = cards.filter(card => mailFilter === 'all' || card.targetId === 'all' || card.targetId === mailFilter);
-  const unread = cards.filter(card => !card.seenAt).length;
+  const selectedLight = activeLights.find(light => light.targetId === mailFilter);
+  const unread = filteredCards.filter(card => !card.seenAt).length;
   const targetName = (id: string) => id === 'all' ? '우리 가족 모두' : state.members.find(member => member.id === id)?.name ?? '우리 가족';
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; privateSeq.current++; publicSeq.current++; }; }, []);
-  useEffect(() => { setMailFilter(state.members.some(member => member.id === activeMemberId) ? activeMemberId : 'all'); }, [activeMemberId, state.members]);
-  useEffect(() => { setAuthLost(false); }, [authorized, isDemo]);
-  useEffect(() => {
-    if (!canUsePrivate || authLost) {
-      privateSeq.current++; setPrivateData(null); setPrivateLoading(false);
-      if (!sample) setSheet(current => current?.kind === 'send' ? current : null);
-    }
-  }, [canUsePrivate, authLost, sample]);
+  const clearPrivate = useCallback(() => {
+    privateSeq.current++;
+    setAuthLost(true);
+    setPrivateData(null); setPrivateLoading(false);
+    setSheet(current => current?.kind === 'send' ? current : null);
+  }, []);
 
   const loadPublic = useCallback(async (force = false) => {
     if (busyRef.current && !force) return;
@@ -120,7 +127,7 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
     finally { if (mounted.current && sequence === publicSeq.current) setPublicLoading(false); }
   }, []);
   const loadPrivate = useCallback(async (force = false) => {
-    if (!privateAllowed.current || (busyRef.current && !force)) return;
+    if (!canUsePrivate || (busyRef.current && !force)) return;
     const sequence = ++privateSeq.current; setPrivateLoading(true);
     try {
       const result = await porchRequest<PrivatePorchResponse>('/api/porch/private');
@@ -131,10 +138,10 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
       setNow(Date.now());
     } catch (error) {
       if (!mounted.current || sequence !== privateSeq.current) return;
-      if (error instanceof PorchError && [401, 403].includes(error.status)) { setAuthLost(true); setPrivateData(null); }
+      if (error instanceof PorchError && [401, 403].includes(error.status)) clearPrivate();
       setPrivateError(error instanceof Error ? error.message : '우리집 현관을 불러오지 못했어요.');
     } finally { if (mounted.current && sequence === privateSeq.current) setPrivateLoading(false); }
-  }, []);
+  }, [canUsePrivate,clearPrivate]);
 
   useEffect(() => {
     if (sample) return;
@@ -154,8 +161,8 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
   function chooseTab(next: Tab) { if (busyRef.current) return; setTab(next); setActionError(''); }
   function openLight() {
     if (!sample && (!canUsePrivate || authLost)) { if (authorized && !authLost) onStartFamily(); return; }
-    const choices = ['all', ...state.members.map(member => member.id)].filter(id => !activeLights.some(light => light.targetId === id));
-    setTargetId(choices.includes(activeMemberId) ? activeMemberId : choices[0] ?? 'all'); setActionError(''); setSheet({ kind: 'on' });
+    // Never silently substitute a different recipient when this light is on.
+    setTargetId(selectedLight ? '' : mailFilter); setActionError(''); setSheet({ kind: 'on' });
   }
   function closeSheet() { if (!busyRef.current) { setSheet(null); setActionError(''); } }
   function startSample() {
@@ -167,6 +174,9 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
   function stopSample() { if (busyRef.current) return; setSample(false); setSheet(null); setActionError(''); }
   async function changeLight(action: 'on' | 'off', light?: PorchLight) {
     if (busyRef.current) return;
+    if (action === 'on' && targetId !== 'all' && !state.members.some(m=>m.id===targetId)) {
+      setActionError('응원받을 가족을 골라 주세요.'); return;
+    }
     if (action === 'on' && activeLights.some(item => item.targetId === targetId)) { setActionError('이미 응원등이 켜져 있는 가족이에요. 다른 가족을 골라 주세요.'); return; }
     if (sample) {
       const stamp = new Date().toISOString();
@@ -176,15 +186,27 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
         const item: PorchLight = { id: `sample-light-${Date.now()}`, targetId, createdAt: stamp, expiresAt: new Date(Date.now() + 86400000).toISOString(), closedAt: null, status: 'on' };
         return { ...base, lights: [...base.lights.filter(existing => !(existing.targetId === targetId && isLightOn(existing, Date.now()))), item] };
       });
+      if (action === 'on') selectTarget(targetId);
       setSheet(null); notify('화면 예시에서만 바꿨어요. 실제 응원등은 바뀌지 않았어요.'); return;
     }
     busyRef.current = true; setBusy(true); setActionError(''); privateSeq.current++;
     try {
-      await porchRequest<{ ok: true; light?: PorchLight }>('/api/porch/light', { method: 'POST', headers: scopeHeaders, body: JSON.stringify(action === 'on' ? { action, targetId } : { action, lightId: light?.id }) });
-      await loadPrivate(true);
+      const result = await porchRequest<{ ok: true; light?: PorchLight }>('/api/porch/light', { method: 'POST', headers: scopeHeaders, body: JSON.stringify(action === 'on' ? { action, targetId } : { action, lightId: light?.id }) });
       if (!mounted.current) return;
+      if (action === 'on') selectTarget(targetId);
+      const changed = result.light;
+      setPrivateData(previous => {
+        if (!previous) return previous;
+        if (action === 'on' && changed) return {
+          ...previous, lights: [changed, ...previous.lights.filter(l => l.id !== changed.id)]
+        };
+        if (action === 'off') return { ...previous, lights: previous.lights.map(l =>
+          l.id === light?.id ? { ...l, status: 'off', closedAt: new Date().toISOString() } : l) };
+        return previous;
+      });
+      void loadPrivate(true);
       setSheet(null); notify(action === 'on' ? '응원등을 켰어요. 24시간 동안 따뜻한 엽서를 받을 수 있어요.' : '응원등을 껐어요. 도착한 엽서는 우리집에 남아 있어요.');
-    } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : '응원등을 바꾸지 못했어요.'); if (error instanceof PorchError && [401, 403].includes(error.status)) setAuthLost(true); }
+    } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : '응원등을 바꾸지 못했어요.'); if (error instanceof PorchError && [401, 403].includes(error.status) && mounted.current) clearPrivate(); }
     finally { busyRef.current = false; if (mounted.current) setBusy(false); }
   }
   async function sendCard(lightId: string) {
@@ -199,7 +221,7 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
       if (!mounted.current) return;
       setPublicData(previous => ({ ...(previous ?? EMPTY_PUBLIC), sentLightIds: [...new Set([...(previous?.sentLightIds ?? []), lightId])], remainingToday: result.remainingToday }));
       setSheet(null); notify('현관에 응원 엽서를 놓았어요. 따뜻한 마음을 나눠 주셔서 고마워요.');
-      await loadPublic(true);
+      void loadPublic(true);
     } catch (error) {
       if (!mounted.current) return;
       setActionError(error instanceof Error ? error.message : '엽서를 놓지 못했어요.');
@@ -214,11 +236,17 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
       await porchRequest<{ ok: true }>('/api/porch/private', { method: 'PATCH', headers: scopeHeaders, body: JSON.stringify({ ids: [card.id] }) });
       if (!mounted.current) return;
       setPrivateData(previous => previous ? { ...previous, cards: previous.cards.map(item => item.id === card.id ? { ...item, seenAt: new Date().toISOString() } : item), unreadCount: Math.max(0, previous.unreadCount - 1) } : previous);
-    } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : '읽음 표시를 저장하지 못했어요.'); if (error instanceof PorchError && [401, 403].includes(error.status)) setAuthLost(true); }
+    } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : '읽음 표시를 저장하지 못했어요.'); if (error instanceof PorchError && [401, 403].includes(error.status) && mounted.current) clearPrivate(); }
     finally { busyRef.current = false; if (mounted.current) setBusy(false); }
   }
   function readCard(card: Postcard) { setActionError(''); setSheet({ kind: 'read', card }); void markRead(card); }
 
+  const recipient = <label className="mj-porch-recipient">받는 가족
+    <select value={mailFilter} disabled={busy} onChange={event => selectTarget(event.target.value)}>
+      <option value="all">가족 전체</option>
+      {state.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+    </select>
+  </label>;
   const hasPrivateAccess = sample || (canUsePrivate && !authLost);
   const greetingAction = (label = '응원등 켜기') => sample || hasPrivateAccess ? <button type="button" className="pd-button pd-primary" onClick={openLight} disabled={busy}><Lightbulb size={20}/>{label}</button> : authorized && !authLost ? <button type="button" className="pd-button pd-primary" onClick={onStartFamily}><House size={20}/>우리 가족 시작하기</button> : <a className="pd-button pd-primary" href={familyScope ? '/' : SIGN_IN} target="_top"><Lightbulb size={20}/>로그인하고 응원등 켜기</a>;
   const gate = <div className="pd-private-gate"><span className="pd-gate-icon"><LockKeyhole size={27}/></span><div><h3>{authorized && !authLost ? '우리 가족의 현관을 만들어 주세요.' : '우리집 엽서는 로그인 후 볼 수 있어요.'}</h3><p>{authorized && !authLost ? '예시 가족을 실제 우리 가족으로 시작하면 응원등과 엽서가 저장돼요.' : '받는 가족과 도착한 엽서는 집 안에 보관해요.'}</p></div>{greetingAction()}</div>;
@@ -229,20 +257,21 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
     {tab==='mine' && <section>
       <div className="mj-entrance">
         <img src="/art/porch.webp" alt=""/>
-        <div><h2>{activeLights.length?<>응원등이<br/>켜졌어요</>:<>따뜻한 빛을<br/>켜 볼까요?</>}</h2>
-        <p>{activeLights.length?timeLeft(activeLights[0],adjustedNow):'24시간 동안 켜져요'}</p></div>
+        <div><h2>{selectedLight?<>응원등이<br/>켜졌어요</>:<>따뜻한 빛을<br/>켜 볼까요?</>}</h2>
+        <p>{selectedLight?timeLeft(selectedLight,adjustedNow):'24시간 동안 켜져요'}</p></div>
       </div>
       {!sample && privateError && <ErrorNotice message={privateError} loading={privateLoading} onRetry={() => void loadPrivate()}/>}
       {!hasPrivateAccess ? gate : !sample && privateLoading && !privateData ? <LoadingNotice text="우리집 응원등을 확인하고 있어요."/> : currentPrivate && <>
-       <button type="button" className="mj-lamp" role="switch" aria-checked={!!activeLights.length} disabled={busy} onClick={()=>activeLights.length?setSheet({kind:'off',light:activeLights[0]}):openLight()}>
-        <Lightbulb/><b>{activeLights.length?targetName(activeLights[0].targetId):'우리집'} 응원등</b><i/>
+       {recipient}
+       <button type="button" className="mj-lamp" role="switch" aria-checked={!!selectedLight} disabled={busy} onClick={()=>selectedLight?setSheet({kind:'off',light:selectedLight}):openLight()}>
+        <Lightbulb/><b>{targetName(mailFilter)} 응원등</b><i/>
        </button>
        <details className="mj-light-manage"><summary>가족별 응원등 관리 · {activeLights.length}개 켜짐</summary>
         {activeLights.map(light=><div className="mj-linked" key={light.id}><b>{targetName(light.targetId)}</b><span>{timeLeft(light,adjustedNow)}</span><button disabled={busy} onClick={()=>setSheet({kind:'off',light})}>끄기</button></div>)}
         {activeLights.length<state.members.length+1&&greetingAction('가족 선택해서 켜기')}
         {previousLights.slice(0,8).map(light=><p key={light.id}>{targetName(light.targetId)} · {displayDate(light.createdAt)} · {light.status==='off'?'직접 끄기':'시간 종료'}</p>)}
        </details>
-       <button className="mj-post-title" onClick={()=>chooseTab('mail')}><b>도착한 엽서</b> {cards.length}<span>모두 보기 ›</span></button>
+       <button className="mj-post-title" onClick={()=>chooseTab('mail')}><b>도착한 엽서</b> {filteredCards.length}<span>모두 보기 ›</span></button>
        {filteredCards.length===0&&<p className="mj-note">이웃의 따뜻한 엽서를 기다리고 있어요.</p>}
        {filteredCards.slice(0,2).map((card,i)=><button type="button" key={card.id} className="mj-card" onClick={()=>readCard(card)}>
         <img src={'/art/letter'+(i+1)+'.webp'} alt=""/><span><b>{presetOf(card.messageId)?.text||'엽서가 왔어요'}</b><small>이웃이 보낸 응원{!card.seenAt?' · 새 엽서':''}</small></span><span aria-hidden="true">›</span>
@@ -265,7 +294,7 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
       <div className="pd-mail-heading"><div><span className="pd-boundary-label"><LockKeyhole size={17}/>집 안 · 우리 가족에게 온 마음</span><h2>오늘의 응원이<br/>여기에 모였어요.</h2><p>부담 없이 펼쳐보고, 필요한 날 다시 꺼내 보세요.</p></div><img src="/porch/envelope.svg" alt=""/></div>
       {!sample && privateError && <ErrorNotice message={privateError} loading={privateLoading} onRetry={() => void loadPrivate()}/>}
       {!hasPrivateAccess ? gate : !sample && privateLoading && !privateData ? <LoadingNotice text="우리 가족에게 온 엽서를 꺼내고 있어요."/> : currentPrivate && <>
-        <div className="pd-mail-toolbar"><label>받는 가족<select value={mailFilter} onChange={event => setMailFilter(event.target.value)}><option value="all">가족 전체</option>{state.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label><span>{unread > 0 ? `아직 펼치지 않은 엽서 ${unread}장` : cards.length > 0 ? '도착한 마음을 모두 펼쳐봤어요' : '응원이 도착하면 이곳에 모여요'}</span></div>
+        <div className="pd-mail-toolbar">{recipient}<span>{unread > 0 ? `아직 펼치지 않은 엽서 ${unread}장` : filteredCards.length > 0 ? '도착한 마음을 모두 펼쳐봤어요' : '응원이 도착하면 이곳에 모여요'}</span></div>
         {filteredCards.length === 0 ? <div className="pd-mail-empty"><img src="/porch/envelope.svg" alt=""/><h3>{cards.length ? '이 가족에게 온 엽서는 아직 없어요.' : '우리집 첫 엽서를 기다리고 있어요.'}</h3><p>{activeLights.length ? '켜둔 응원등 아래에 마음이 놓이면 여기에 담아둘게요.' : '응원이 필요한 날, 우리집 응원등을 켜 보세요.'}</p>{!activeLights.length && greetingAction()}</div> : <div className="pd-postcard-grid">{filteredCards.map(card => <PostcardTile key={card.id} card={card} target={targetName(card.targetId)} onClick={() => readCard(card)}/>)}</div>}
         <p className="pd-account-note"><Users size={18}/>우리집에 연결된 가족은 모든 엽서를 함께 볼 수 있어요.</p>
       </>}
@@ -273,8 +302,8 @@ export default function FrontDoor({ familyScope, previewOnly, state, activeMembe
 
     {!sample && <div className="pd-preview-invitation"><span>응원등과 엽서가 어떤 모습인지 궁금한가요?</span><button type="button" onClick={startSample} disabled={busy}>화면 예시 보기</button></div>}
 
-    {sheet?.kind === 'on' && hasPrivateAccess && <Dialog title="누구에게 응원을 모아둘까요?" onClose={closeSheet} busy={busy}><div className="pd-dialog-body"><p className="pd-dialog-intro">여기서 고른 가족은 우리집 화면에서만 보여요.</p><div className="pd-target-options"><label className={targetId === 'all' ? 'selected' : ''}><input type="radio" name="porch-target" value="all" checked={targetId === 'all'} disabled={activeLights.some(light => light.targetId === 'all')} onChange={() => setTargetId('all')}/><span className="pd-family-avatar"><Users size={25}/></span><span>우리 가족 모두{activeLights.some(light => light.targetId === 'all') && <small>응원등이 켜져 있어요</small>}</span><Check size={20}/></label>{state.members.map(member => <label key={member.id} className={targetId === member.id ? 'selected' : ''}><input type="radio" name="porch-target" value={member.id} checked={targetId === member.id} disabled={activeLights.some(light => light.targetId === member.id)} onChange={() => setTargetId(member.id)}/><img src={`/avatars/${member.avatar}.svg`} alt=""/><span>{member.name}{activeLights.some(light => light.targetId === member.id) && <small>응원등이 켜져 있어요</small>}</span><Check size={20}/></label>)}</div><div className="pd-dialog-note"><Clock3 size={18}/><p>응원등은 24시간 뒤 자동으로 꺼져요.<br/>그 전에 직접 끌 수도 있어요.</p></div><p className="pd-dialog-account-note">현재 계정으로 들어온 가족은 누구에게 켠 등인지 볼 수 있어요.</p>{actionError && <p className="pd-error" role="alert">{actionError}</p>}<button type="button" className="pd-button pd-primary pd-full" disabled={busy || activeLights.some(light => light.targetId === targetId)} onClick={() => void changeLight('on')}><Lightbulb size={20}/>{busy ? '응원등을 켜고 있어요' : sample ? '예시 응원등 켜기' : '응원등 켜기'}</button></div></Dialog>}
-    {sheet?.kind === 'off' && hasPrivateAccess && <Dialog title="응원등을 잠시 끌까요?" onClose={closeSheet} busy={busy}><div className="pd-dialog-body"><p className="pd-dialog-intro">등을 끄면 새로운 엽서는 받지 않아요.<br/>이미 도착한 마음은 엽서함에 그대로 남아요.</p>{actionError && <p className="pd-error" role="alert">{actionError}</p>}<div className="pd-dialog-actions"><button type="button" className="pd-button pd-quiet" onClick={closeSheet} disabled={busy}>계속 켜둘게요</button><button type="button" className="pd-button pd-forest" disabled={busy} onClick={() => void changeLight('off', sheet.light)}>{busy ? '끄고 있어요' : '응원등 끄기'}</button></div></div></Dialog>}
+    {sheet?.kind === 'on' && hasPrivateAccess && <Dialog title="누구에게 응원을 모아둘까요?" onClose={closeSheet} busy={busy}><div className="pd-dialog-body"><p className="pd-dialog-intro">여기서 고른 가족은 우리집 화면에서만 보여요.</p><div className="pd-target-options"><label className={targetId === 'all' ? 'selected' : ''}><input type="radio" name="porch-target" value="all" checked={targetId === 'all'} disabled={activeLights.some(light => light.targetId === 'all')} onChange={() => setTargetId('all')}/><span className="pd-family-avatar"><Users size={25}/></span><span>우리 가족 모두{activeLights.some(light => light.targetId === 'all') && <small>응원등이 켜져 있어요</small>}</span><Check size={20}/></label>{state.members.map(member => <label key={member.id} className={targetId === member.id ? 'selected' : ''}><input type="radio" name="porch-target" value={member.id} checked={targetId === member.id} disabled={activeLights.some(light => light.targetId === member.id)} onChange={() => setTargetId(member.id)}/><img src={`/avatars/${member.avatar}.svg`} alt=""/><span>{member.name}{activeLights.some(light => light.targetId === member.id) && <small>응원등이 켜져 있어요</small>}</span><Check size={20}/></label>)}</div><div className="pd-dialog-note"><Clock3 size={18}/><p>응원등은 24시간 뒤 자동으로 꺼져요.<br/>그 전에 직접 끌 수도 있어요.</p></div><p className="pd-dialog-account-note">현재 계정으로 들어온 가족은 누구에게 켠 등인지 볼 수 있어요.</p>{actionError && <p className="pd-error" role="alert">{actionError}</p>}<button type="button" className="pd-button pd-primary pd-full" disabled={busy || !targetId || activeLights.some(light => light.targetId === targetId)} onClick={() => void changeLight('on')}><Lightbulb size={20}/>{busy ? '응원등을 켜고 있어요' : sample ? '예시 응원등 켜기' : '응원등 켜기'}</button></div></Dialog>}
+    {sheet?.kind === 'off' && hasPrivateAccess && <Dialog title={targetName(sheet.light.targetId)+' 응원등을 끌까요?'} onClose={closeSheet} busy={busy}><div className="pd-dialog-body"><p className="pd-dialog-intro">등을 끄면 새로운 엽서는 받지 않아요.<br/>이미 도착한 마음은 엽서함에 그대로 남아요.</p>{actionError && <p className="pd-error" role="alert">{actionError}</p>}<div className="pd-dialog-actions"><button type="button" className="pd-button pd-quiet" onClick={closeSheet} disabled={busy}>계속 켜둘게요</button><button type="button" className="pd-button pd-forest" disabled={busy} onClick={() => void changeLight('off', sheet.light)}>{busy ? '끄고 있어요' : '응원등 끄기'}</button></div></div></Dialog>}
     {sheet?.kind === 'send' && <Dialog title="따뜻한 말 한 장을 골라 주세요." onClose={closeSheet} busy={busy}><div className="pd-dialog-body"><p className="pd-dialog-intro">이웃의 현관에 조용히 놓고 갈 응원이에요.</p><fieldset className="pd-postcard-choices"><legend className="pd-sr-only">보낼 응원 엽서</legend>{PRESET_POSTCARDS.map(preset => <label key={preset.id} className={`pd-choice pd-tone-${preset.tone} ${selectedMessageId === preset.id ? 'selected' : ''}`}><input type="radio" name="postcard" value={preset.id} checked={selectedMessageId === preset.id} onChange={() => setSelectedMessageId(preset.id)}/><span className="pd-choice-emoji" aria-hidden="true">{preset.emoji}</span><span>{preset.text}</span><Check size={18}/></label>)}</fieldset><p className="pd-dialog-account-note">이름이나 가족 정보는 전하지 않아요. 정해진 문구 한 장만 도착해요.</p>{actionError && <p className="pd-error" role="alert">{actionError}</p>}<button type="button" className="pd-button pd-forest pd-full" disabled={busy || !!currentPublic?.sentLightIds.includes(sheet.lightId) || (currentPublic?.remainingToday ?? 0) <= 0 || !currentPublic?.lights.some(light => light.id === sheet.lightId)} onClick={() => void sendCard(sheet.lightId)}><Mail size={20}/>{busy ? '엽서를 놓고 있어요' : currentPublic?.sentLightIds.includes(sheet.lightId) ? '이미 마음을 놓았어요' : !currentPublic?.lights.some(light => light.id === sheet.lightId) ? '응원등이 꺼졌어요' : sample ? '예시 엽서 놓아보기' : '응원 엽서 놓기'}</button></div></Dialog>}
     {sheet?.kind === 'read' && hasPrivateAccess && <Dialog title="우리집에 도착한 한 장" onClose={closeSheet} busy={busy}><div className="pd-dialog-body"><div className={`pd-open-postcard pd-tone-${presetOf(sheet.card.messageId)?.tone ?? 'peach'}`}><span className="pd-postcard-stamp"><Heart size={23} strokeWidth={1.4}/></span><span className="pd-open-emoji" aria-hidden="true">{presetOf(sheet.card.messageId)?.emoji ?? '💛'}</span><p>{presetOf(sheet.card.messageId)?.text ?? '엽서 내용을 불러오지 못했어요.'}</p><span className="pd-postcard-rule"/><span className="pd-postcard-sender">현관을 지나던 이웃으로부터</span></div><div className="pd-open-meta"><span>{targetName(sheet.card.targetId)}에게</span><span>{displayDate(sheet.card.createdAt)}</span></div>{actionError && <><p className="pd-error" role="alert">{actionError}</p><button type="button" className="pd-button pd-quiet pd-full" disabled={busy} onClick={() => void markRead(sheet.card)}>읽음 표시 다시 시도</button></>}<button type="button" className="pd-button pd-forest pd-full" data-initial-focus disabled={busy} onClick={closeSheet}>{busy ? '읽음 표시를 저장하고 있어요' : '마음에 담아둘게요'}</button><p className="pd-dialog-account-note pd-centered">답장 없이도 괜찮아요. 따뜻한 한마디만 받아 주세요.</p></div></Dialog>}
   </section>;

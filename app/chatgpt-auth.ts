@@ -99,12 +99,16 @@ function safeDecodeURIComponent(value: string): string | null {
 // Resolve the household server side on every read/write. The browser cannot
 // choose another account by sending a profile name or an owner ID.
 export async function getFamilyUser() {
+  if (!env.DB) {
+    const { currentSession, cookieToken } = await import("@/lib/account-core");
+    const actor = await currentSession(cookieToken((await headers()).get("cookie"), "session"));
+    return actor ? {
+      userId: actor.familyOwner, scope: actor.familyScope,
+      displayName: actor.username, email: "", fullName: null,
+    } : null;
+  }
   const user=await getChatGPTUser();
   if(!user)return null;
-  if (!env.DB) {
-    const { resolveFamily } = await import("@/lib/account-family");
-    return { ...user, ...await resolveFamily(user.userId) };
-  }
   const link=await env.DB.prepare('SELECT id,owner FROM family_invitations WHERE guest=?')
     .bind(user.userId).first<{id:string;owner:string}>();
   return {...user,userId:link?.owner??user.userId,scope:link?.id??''};

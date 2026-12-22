@@ -46,7 +46,7 @@ function PromiseMenu({mode,onMode,pending}:{mode:PromiseMode;onMode:Props['onMod
   </nav>;
 }
 
-function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd}:Props){
+function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd,onMode}:Props){
   const [day,setDay]=useState(today);
   const [allDates,setAllDates]=useState(false);
   const [filter,setFilter]=useState(0);
@@ -66,10 +66,11 @@ function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd}:P
     if(allDates)return true;
     return entries.has(t.id)||(day===today&&t.repeat==='once'&&t.date<today&&!isFinished(t,today));
   });
-  const doneCount=visible.filter(t=>isFinished(t,day)).length;
+  const completed=visible.filter(t=>isFinished(t,day));
+  const doneCount=completed.length;
   const facts=new Map(state.tasks.map(t=>[t.id,t]));
-  const partners=active==='all'?[]:visible.map(t=>getPartner(state,t)).filter((t):t is NonNullable<typeof t>=>!!t&&facts.has(t.id)&&!visible.some(a=>a.id===t.id));
-  const main=visible.sort((a,b)=>Number(isFinished(a,day))-Number(isFinished(b,day))||a.date.localeCompare(b.date));
+  const partners=active==='all'?[]:visible.map(t=>getPartner(state,t)).filter((t):t is NonNullable<typeof t>=>!!t&&!isFinished(t,day)&&facts.has(t.id)&&!visible.some(a=>a.id===t.id));
+  const main=visible.filter(t=>!isFinished(t,day)).sort((a,b)=>a.date.localeCompare(b.date));
   const check=(task:ActivityTask,paired=false)=>{
     const complete=isFinished(task,day);
     const allow=day===today&&canCheck(task,today);
@@ -104,8 +105,12 @@ function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd}:P
     <div className="mp-progress" role="progressbar" aria-label="지킨 약속" aria-valuemin={0} aria-valuemax={visible.length||1} aria-valuenow={doneCount}><i style={{width:(visible.length?doneCount/visible.length*100:0)+'%'}}/></div>
     <div className="mp-workspace">
       <div className="mp-rows">
-        {!main.length&&<div className="mp-empty"><ClipboardCheck size={31}/><h3>아직 적어 둔 약속이 없어요</h3><p>{filter?'다른 약속도 살펴볼까요?':'가족과 하고 싶은 일을 하나 정해 보세요.'}</p></div>}
-        {main.map(t=><article key={t.id} className={'mp-item'+(isFinished(t,day)?' is-complete':'')}>
+        {!main.length&&doneCount>0&&<div className="mp-cleared" role="status">
+          <Check size={24} aria-hidden="true"/><strong>{day===today&&!allDates?'오늘의 ':''}약속을 다 지켰어요!</strong>
+          <button type="button" onClick={()=>onMode('history')}>기록 보기<ChevronRight size={16}/></button>
+        </div>}
+        {!visible.length&&<div className="mp-empty"><ClipboardCheck size={31}/><h3>아직 적어 둔 약속이 없어요</h3><p>{filter?'다른 약속도 살펴볼까요?':'가족과 하고 싶은 일을 하나 정해 보세요.'}</p></div>}
+        {main.map(t=><article key={t.id} className="mp-item">
           <button className="mp-summary" onClick={()=>onDetail(t)}>
             <TaskIcon title={t.title}/>
             <span><strong>{t.title}</strong><small>{meta(t)}</small></span>
@@ -122,6 +127,13 @@ function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd}:P
         </article>)}
       </section>}
     </div>
+    {doneCount>0&&<details className="mp-archive" key={day+':'+filter+':'+allDates+':'+doneCount}>
+      <summary>지킨 약속 {doneCount}개 보기</summary>
+      {completed.map(t=><div key={t.id} className="mp-archive-item">
+        <span><b>{t.title}</b><small>{t.memberId==='all'?'우리 가족':name(t.memberId)}{t.points>0&&t.memberId!=='all'?' · 도토리 +'+t.points+'개':''}</small></span>
+        {day===today&&<button disabled={saving} type="button" onClick={()=>onDetail(t)} aria-label={t.title+' 완료 내역'}>확인 · 취소</button>}
+      </div>)}
+    </details>}
     <button className="mp-primary" onClick={onAdd}><Plus size={22} strokeWidth={3}/>약속하기</button>
     {!allDates&&<button className="mp-all-dates" onClick={()=>{setDay(today);setAllDates(true)}}>다른 날짜의 약속 모두 보기<ChevronRight size={16}/></button>}
   </>;
@@ -137,7 +149,7 @@ export default function PromiseStory(props:Props) {
     {mode==='calendar'&&<div className="mj-view-schedule">{calendar}</div>}
     {mode==='list'&&<PromiseList {...props} key={active+today}/>}
     {mode==='wishes'&&<RequestInbox key={active} state={state} active={active} saving={saving} onOpen={onOpenWish} onAdd={onAddWish} onSave={onSaveWish}/>}
-    {mode==='history'&&<PromiseHistory tasks={tasks} active={active} state={state} today={today}/>}
+    {mode==='history'&&<PromiseHistory onDetail={onDetail} tasks={tasks} active={active} state={state} today={today}/>}
     {mode==='rules'&&<><h2>우리집 규칙</h2><div className="mp-rows">{rules.map(r=><article key={r.id} className="mp-item"><button className="mp-summary" onClick={()=>onDetail(r)}><TaskIcon title={r.title}/><span><strong>{r.title}</strong><small>{state.members.find(m=>m.id===r.memberId)?.name||'가족 모두'}</small></span><ChevronRight size={18}/></button></article>)}
       {!rules.length&&<div className="mp-empty"><Heart/><h3>우리 가족만의 규칙을 정해요</h3><p>식사 시간에 휴대폰 쉬기처럼 작은 일부터 시작해요.</p></div>}</div>
       <button onClick={onAdd} className="mp-primary"><Plus size={20}/>규칙 만들기</button></>}

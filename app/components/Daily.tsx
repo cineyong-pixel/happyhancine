@@ -1,12 +1,12 @@
 'use client';
 import { Check,ChevronRight,HeartPlus,Send,MailOpen,BookOpen } from 'lucide-react';
-import type {FamilyState,Member,Reward,Task} from '@/lib/types';
+import type {FamilyState,Member,Task} from '@/lib/types';
 import {pointsFor} from '@/lib/data';
 import {inboxFor, wishTurn, type ActivityTask, type ActivityEvent} from '@/lib/wishes';
 import {Avatar,Progress} from './Common';
 import {type Go} from './FamilyDirectory';
 import {TaskIcon, getPartner,doneLabel} from './PromiseDetail';
-type Props={state:FamilyState; tasks:ActivityTask[];events:ActivityEvent[];today:string;active:string;saving:boolean;go:Go;onAdd:()=>void;onOpen:(t:ActivityTask)=>void;onToggle:(t:ActivityTask)=>void;onSelect:(id:string)=>void;onAddWish:()=>void;earned?:number};
+type Props={state:FamilyState; tasks:ActivityTask[];events:ActivityEvent[];today:string;active:string;saving:boolean;go:Go;onAdd:()=>void;onOpen:(t:ActivityTask)=>void;onToggle:(t:ActivityTask)=>void;onAddWish:()=>void;earned?:number};
 function greeting(name:string){
  if(!name)return '오늘도, 안녕!';
  const c=(name.charCodeAt(name.length-1)-44032);
@@ -34,7 +34,7 @@ function Track({state,member,go,earned}:{state:FamilyState;member?:Member;go:()=
  </button>
 }
 
-export default function Daily({state,tasks,events,today,active,saving,go,onAdd,onOpen,onToggle,onSelect,onAddWish,earned}:Props){
+export default function Daily({state,tasks,events,today,active,saving,go,onAdd,onOpen,onToggle,onAddWish,earned}:Props){
  const member=state.members.find(m=>m.id===active),wallet=member||state.members.find(m=>m.role==='child')||state.members[0];
  const daily=tasks.filter(t=>t.kind!=='rule'),task=daily.find(t=>!done(t,today));
  const count=daily.filter(t=>done(t,today)).length,partner=task&&getPartner(state,task),pal=partner&&state.members.find(m=>m.id===partner.memberId);
@@ -93,7 +93,7 @@ export default function Daily({state,tasks,events,today,active,saving,go,onAdd,o
       </button>}
     </div>
   </section>
-  <Track state={state} member={wallet} go={()=>{onSelect(wallet.id);go('wallet','train')}} earned={earned}/>
+  <Track state={state} member={wallet} go={()=>go('wallet','train')} earned={earned}/>
   <aside className="mj-side">
     <button className="mj-diary" onClick={()=>go('family','album')}>
       <span className="mj-title"><b>우리 가족 이야기</b><ChevronRight/></span>

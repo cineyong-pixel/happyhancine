@@ -281,3 +281,26 @@ test('abandoned upload and failed Storage deletes are eventually cleaned, withou
   assert.equal(store.files.size,1);
   assert.deepEqual(store.files.get(owner+'/photos/'+linked.id),png);
 });
+
+test('uploads reclaim abandoned slots on demand, including a concurrent pair', async t => {
+  const home = await resolveFamily(owner), store = mockStorage(t);
+  const kept = await upload(home);
+  await saveFamily(home,{photos:[kept]},1);
+  for(let i=0;i<8;i++) await upload(home);
+  await db.exec("RESET ROLE; UPDATE moajip.family_media SET created_at=now()-interval '2 hours'; SET ROLE moajip_runtime");
+  const first=await upload(home);
+  const pair=await Promise.all([upload(home),upload(home)]);
+  assert.equal(await saveFamily(home,{photos:[kept,first,...pair]},2),true);
+  await flushMediaDeletes();
+  assert.equal(store.files.size,4);
+  for(const photo of [kept,first,...pair]) assert.deepEqual(store.files.get(owner+'/photos/'+photo.id),png);
+});
+
+test('Storage transmits only bytes within a typed view for both buffers and arrays', async t => {
+  const home=await resolveFamily(owner), store=mockStorage(t);
+  const pooled=Buffer.concat([Buffer.from('before'),png,Buffer.from('after')]);
+  for(const bytes of [pooled.subarray(6,6+png.length),Uint8Array.from(png)]) {
+    const photo=await upload(home,'photos',bytes);
+    assert.deepEqual(store.files.get(owner+'/photos/'+photo.id),png);
+  }
+});

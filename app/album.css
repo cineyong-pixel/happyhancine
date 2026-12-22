@@ -1,0 +1,59 @@
+.ab-names, .ab-find, .ab-count, .ab-photo, .ab-select, .ab-pager {
+  display:flex; align-items:center; gap:8px; min-width:0;
+}
+.ab-names {overflow-x:auto; padding:4px 2px 10px; scrollbar-width:thin}
+.ab-names button, .ab-find button, .ab-count button, .ab-photo button, .ab-select button, .ab-remove, .ab-pager button {
+  display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px;
+  white-space:nowrap; padding:8px 13px; border-radius:14px; color:#6d4835; font-size:15px; font-weight:700;
+}
+.ab-names button, .ab-photo button, .ab-find button {background:#fff8ef; border:1px solid #eddfd0}
+.ab-names button {border-radius:22px; flex-shrink:0; max-width:min(70vw,320px)}
+.ab-names button[aria-pressed=true], .ab-find button[aria-pressed=true], .ab-select button:last-child {
+  background:#a53821; color:white; border-color:#a53821;
+}
+.ab-names button span, .ab-photo span {min-width:0; overflow:hidden; text-overflow:ellipsis}
+.ab-find {margin-bottom:10px}
+.ab-find label {
+  min-width:0; display:flex; align-items:center; gap:8px; color:#885c48; flex:1; padding:0 12px;
+  background:#fffdfa; border:1px solid #e4d8ca; border-radius:14px;
+}
+.ab-find label:focus-within {outline:2px solid #bd4b25}
+.ab-find input {min-width:0; width:100%; font-size:16px; height:44px; color:#372722; outline:none}
+.ab-find input::placeholder {font-size:14px; color:#806d5d}
+.ab-tools .st-filter {grid-template-columns:repeat(2,minmax(0,1fr))}
+.ab-tools .st-filter select {min-width:0; text-overflow:ellipsis}
+.ab-count {justify-content:space-between}
+.ab-count b {font-size:17px}
+.ab-count button, .ab-photo button[aria-pressed=true] {color:#9b351d; background:#ffede1}
+.ab-select {
+  background:#fff; position:sticky; top:calc(64px + env(safe-area-inset-top,0px)); z-index:3; padding:8px 0;
+  box-shadow:0 5px 10px #7a35070a; justify-content:space-between;
+}
+.ab-select button:last-child {flex:1}
+.st-book .ab-output {margin-top:12px}
+.st-book .ab-output button {padding-inline:4px}
+.st-book .ab-count~.st-dates,.st-book .ab-select~.st-dates {margin-top:12px}
+.st-book .st-grid button {position:relative}
+.st-grid button[aria-pressed=true] {outline:3px solid #d23c20; outline-offset:-3px}
+.st-grid :is(.ab-check,.ab-star) {
+  position:absolute; right:6px; top:6px; width:24px; height:24px; border:2px solid white;
+  background:#fffdf4; color:#8e471e; box-shadow:0 1px 6px #33120035; border-radius:50%; display:grid; place-items:center;
+}
+.st-grid button[aria-pressed=true] .ab-check {background:#ce3b20; color:white}
+.st-book .ab-swipe {display:block;touch-action:pan-y pinch-zoom}
+.ab-photo {margin-top:12px}
+.ab-photo button {flex:1; min-width:0; padding-inline:5px}
+.ab-photo svg,.ab-names svg {flex-shrink:0}
+.ab-pager {justify-content:center; gap:16px; margin-top:5px; color:#664839; font-variant-numeric:tabular-nums}
+.ab-pager button {min-width:44px}
+.ab-picker {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.ab-picker label {font-size:15px; font-weight:700}
+.ab-picker input {width:100%; min-height:48px; padding:10px 12px; margin-top:6px; border:1px solid #e6d2bb; border-radius:14px; font-size:16px}
+.ab-picker small {color:#675348;font-size:14px;line-height:1.5}
+.ab-picker .ab-names {flex-wrap:wrap;max-height:30vh;overflow:auto}
+.ab-picker .ab-remove {color:#9b351d}
+.ab-select button:disabled,.ab-pager button:disabled {opacity:.4}
+.ab-tools .ab-names {flex-wrap:wrap; max-height:116px; overflow-y:auto}
+.ab-tools .ab-names button {max-width:100%}
+@media(min-width:901px) { .ab-select {top:84px} }
+@media(max-width:900px) { .ab-select {top:env(safe-area-inset-top,0px)} }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Coins, Gift, Heart, Pencil, PiggyBank, Plus, Sparkles, Trash2, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
 import type { FamilyState, Investment, Reward, Transaction } from '../../lib/types';
 import { koreaDate, moneyFor, uid } from '../../lib/data';
@@ -11,8 +11,12 @@ export type SecondaryProps = { state: FamilyState; activeMemberId: string; onCha
 
 export function PanelModal({ title, children, onClose, busy = false }: { title: string; children: React.ReactNode; onClose: () => void; busy?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose); closeRef.current = onClose;
-  const busyRef = useRef(busy); busyRef.current = busy;
+  const closeRef = useRef(onClose);
+  const busyRef = useRef(busy);
+  useLayoutEffect(() => {
+    closeRef.current = onClose;
+    busyRef.current = busy;
+  }, [onClose,busy]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const before = document.body.style.overflow;
@@ -37,19 +41,22 @@ const won = (value: number) => new Intl.NumberFormat('ko-KR').format(value);
 const labels = { income: '받았어요', expense: '썼어요', saving: '저금했어요', withdraw: '저금에서 꺼냈어요' };
 const transactionIcons = { income: ArrowDownLeft, expense: ArrowUpRight, saving: PiggyBank, withdraw: WalletIcon };
 
-export type WalletProps = SecondaryProps & { initialTab?: 'money' | 'rewards' | 'investments'; onEarnAcorns?: (memberId: string) => void; onSelectMember?: (memberId: string) => void; onStartFamily?: () => void; onSchedule?: (date:string) => void; onAlbum?: () => void };
-export default function Wallet({ state, activeMemberId, onChange, notify, isDemo, initialTab = 'money', onEarnAcorns, onSelectMember, onStartFamily, onSchedule, onAlbum }: WalletProps) {
+export type WalletProps = SecondaryProps & { initialPassengerId?: string; initialTab?: 'money' | 'rewards' | 'investments'; onEarnAcorns?: (memberId: string) => void; onSelectMember?: (memberId: string) => void; onStartFamily?: () => void; onSchedule?: (date:string) => void; onAlbum?: () => void };
+export default function Wallet({ state, activeMemberId, onChange, notify, isDemo, initialPassengerId, initialTab = 'money', onEarnAcorns, onSelectMember, onStartFamily, onSchedule, onAlbum }: WalletProps) {
   const [tab, setTab] = useState<'money' | 'rewards' | 'investments'>(initialTab);
-  useEffect(() => { setTab(initialTab); }, [initialTab]);
-  const [memberId, setMemberId] = useState(activeMemberId === 'all' ? state.members.find(m => m.role === 'child')?.id ?? state.members[0]?.id ?? '' : activeMemberId);
+  // The parent keys this view by viewer, section and gift recipient.
+  const [selectedId, setMemberId] = useState(activeMemberId === 'all' ? state.members.find(m => m.role === 'child')?.id ?? state.members[0]?.id ?? '' : activeMemberId);
   const [modal, setModal] = useState<'transaction' | 'reward' | 'investment' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  useEffect(() => { if (activeMemberId !== 'all') setMemberId(activeMemberId); }, [activeMemberId]);
-  useEffect(() => { if (!state.members.some(m => m.id === memberId)) setMemberId(state.members[0]?.id ?? ''); }, [state.members, memberId]);
-  const member = state.members.find(m => m.id === memberId);
+  const member = state.members.find(m => m.id === selectedId) ?? state.members[0];
+  const memberId = member.id;
+  // An opened gift or a family-wide view can show a passenger without changing who's looking.
+  const trainMemberId = state.members.find(m => m.id === initialPassengerId)?.id
+    ?? state.members.find(m => m.id === activeMemberId)?.id
+    ?? state.members.find(m => m.role === 'child')?.id ?? state.members[0].id;
   const money = moneyFor(state, memberId);
   const transactions = state.transactions.filter(t => t.memberId === memberId).slice().sort((a, b) => b.date.localeCompare(a.date));
   const totalInvested = state.investments.reduce((n, r) => n + r.invested, 0);
@@ -102,7 +109,7 @@ export default function Wallet({ state, activeMemberId, onChange, notify, isDemo
       <div className="sx-money-overview"><div className="sx-balance-card"><div className="sx-card-top"><span>{member?.name}의 지갑</span><WalletIcon size={24}/></div><strong>{won(money.balance)}<small>원</small></strong><p>지금 쓸 수 있는 용돈이에요.</p><button type="button" className="sx-button sx-white" onClick={() => open('transaction')}><Plus size={17}/>용돈 기록하기</button></div><div className="sx-savings-card"><span className="sx-stamp"><PiggyBank size={29}/></span><p>차곡차곡 저금통</p><strong>{won(money.saved)}<small>원</small></strong><span className="sx-muted">작은 저금이 큰 꿈이 돼요.</span></div></div>
       <div className="sx-card"><div className="sx-section-heading"><h2>용돈 이야기 <span>{transactions.length}</span></h2><span className="sx-muted">우리 가족이 직접 기록하는 지갑</span></div>{transactions.length === 0 ? <div className="sx-empty"><Coins size={34}/><h3>첫 용돈 이야기를 남겨볼까요?</h3><p>받은 돈, 쓴 돈, 저금한 돈을 쉽게 기록해요.</p><button className="sx-button" onClick={() => open('transaction')}><Plus size={16}/>첫 기록 남기기</button></div> : <div className="sx-transactions">{transactions.map(t => { const Icon = transactionIcons[t.type]; return <div className="sx-transaction" key={t.id}><span className={`sx-transaction-icon ${t.type}`}><Icon size={20}/></span><div className="sx-transaction-copy"><strong>{t.note || labels[t.type]}</strong><span>{t.date.slice(5).replace('-', '.')} · {labels[t.type]}</span></div><strong className={t.type === 'income' || t.type === 'withdraw' ? 'sx-money-plus' : 'sx-money-minus'}>{t.type === 'income' || t.type === 'withdraw' ? '+' : '−'}{won(t.amount)}<small>원</small></strong><button type="button" className="sx-icon-button" aria-label={`${t.note || labels[t.type]} 수정`} onClick={() => open('transaction', t.id)}><Pencil size={16}/></button></div>; })}</div>}</div>
     </>}
-    {tab === 'rewards' && <TrainStation key={memberId} onSchedule={onSchedule} onAlbum={onAlbum} state={state} memberId={memberId} onChange={onChange} notify={notify} isDemo={isDemo} onAddReward={() => open('reward')} onEditReward={reward => open('reward', reward.id)} onEarnAcorns={() => onEarnAcorns?.(memberId)} onStartFamily={onStartFamily}/> }
+    {tab === 'rewards' && <TrainStation key={JSON.stringify([activeMemberId, trainMemberId])} viewerId={activeMemberId} onSchedule={onSchedule} onAlbum={onAlbum} state={state} memberId={trainMemberId} onChange={onChange} notify={notify} isDemo={isDemo} onAddReward={() => open('reward')} onEditReward={reward => open('reward', reward.id)} onEarnAcorns={() => onEarnAcorns?.(trainMemberId)} onStartFamily={onStartFamily}/> }
     {tab === 'investments' && <>
       <div className="sx-investment-overview"><div><span className="sx-eyebrow">우리 가족의 미래를 위해</span><h2>함께 모은 자산</h2><strong>{won(totalCurrent)}<small>원</small></strong><p>직접 입력하는 기록 · 실제 거래는 하지 않아요</p></div><span className="sx-investment-plant">🌱</span><div className="sx-investment-stats"><span>모은 원금<strong>{won(totalInvested)}원</strong></span><span>기록한 변화<strong className={totalCurrent >= totalInvested ? 'sx-money-plus' : 'sx-money-minus'}>{totalCurrent >= totalInvested ? '+' : '−'}{won(Math.abs(totalCurrent-totalInvested))}원{totalInvested > 0 && <small> ({((totalCurrent-totalInvested)/totalInvested*100).toFixed(1)}%)</small>}</strong></span></div></div>
       <div className="sx-section-heading"><h2>저축 · 투자 기록</h2><button type="button" className="sx-button" onClick={() => open('investment')}><Plus size={16}/>기록 추가</button></div>

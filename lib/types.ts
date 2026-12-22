@@ -58,6 +58,15 @@ export interface Redemption {
   reply?: string;
   eventId?: string;
 }
+export interface AcornReturn {
+  id: string;
+  memberId: string;
+  byId: string;
+  amount: number;
+  reason: string;
+  date: string;
+  undone?: { byId: string; date: string };
+}
 export interface Message {
   id: string;
   fromId: string;
@@ -93,6 +102,7 @@ export interface FamilyState {
   transactions: Transaction[];
   rewards: Reward[];
   redemptions: Redemption[];
+  acornReturns?: AcornReturn[];
   messages: Message[];
   wishes: Wish[];
   photos: Photo[];

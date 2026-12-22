@@ -193,3 +193,6 @@
 .mj-inline-reply b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mj-inline-reply span{display:flex;align-items:center;flex:none;margin-left:auto;font-weight:800;font-size:16px;color:#843c0f;background:#fff4dc;border-radius:12px;min-height:43px;padding:5px 6px 5px 11px}
 .mj-app .mj-task-editor .form-actions .primary:disabled{background:#f6ede9;color:#816155;opacity:1}
+
+/* Give touch feedback on the first frame, including while a save is in flight. */
+.mj-app :where(button:enabled:active) {filter:brightness(.93)}

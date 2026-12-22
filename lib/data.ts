@@ -92,6 +92,12 @@ export function todayTasks(state: FamilyState, date: string, memberId = 'all'): 
   });
 }
 
+// A reversal marks the original debit. It never creates a second credit.
+export function returnedAcorns(state: FamilyState, memberId: string): number {
+  return (state.acornReturns ?? []).reduce((sum, entry) =>
+    !entry.undone && (memberId === 'all' || memberId === entry.memberId) ? sum + entry.amount : sum, 0);
+}
+
 export function pointsFor(state: FamilyState, memberId: string, asOfDate: string = koreaDate()): number {
   const today = asOfDate;
   const earned = state.tasks
@@ -108,7 +114,7 @@ export function pointsFor(state: FamilyState, memberId: string, asOfDate: string
   const spent = state.redemptions
     .filter(item => item.status !== 'cancelled' && (memberId === 'all' || item.memberId === memberId))
     .reduce((sum, item) => sum + item.cost, 0);
-  return earned - spent;
+  return earned - spent - returnedAcorns(state, memberId);
 }
 
 export function moneyFor(state: FamilyState, memberId: string): { balance: number; saved: number } {

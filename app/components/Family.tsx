@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { CalendarDays, Clock3, ArrowUpRight, Cake, Check, CheckCheck, ChevronRight, Download, Heart, House, MessageCircle, Palette, Pencil, Plus, Send, ShieldCheck, Smartphone, Sparkles, Trash2, Users } from 'lucide-react';
 import type { FamilyState, Member, Message, Wish } from '../../lib/types';
 import { koreaDate, uid } from '../../lib/data';
@@ -18,8 +18,8 @@ const stamp = (value: string) => { const d = new Date(value); return Number.isNa
 export type FamilyProps = SecondaryProps & StoryConnection & { supabase?: boolean; embedded?: boolean; onBack?: () => void; initialTab?: 'heart' | 'wishes' | 'album' | 'settings' };
 export default function Family({ state, activeMemberId, onChange, notify, isDemo, onBack, familyScope, onSync, supabase, embedded = false, initialTab = 'heart' }: FamilyProps) {
   const [tab, setTab] = useState<'heart' | 'wishes' | 'album' | 'settings'>(initialTab);
-  useEffect(() => { setTab(initialTab); }, [initialTab]);
-  const stateRef = useRef(state), busyRef = useRef(false); stateRef.current = state;
+  const stateRef = useRef(state), busyRef = useRef(false);
+  useLayoutEffect(() => { stateRef.current = state; }, [state]);
   const [modal, setModal] = useState<'message' | 'wish' | 'member' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,13 +27,12 @@ export default function Family({ state, activeMemberId, onChange, notify, isDemo
   const [messageKind, setMessageKind] = useState<Message['kind']>('love');
   const [selectedAvatar, setSelectedAvatar] = useState('bear');
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [familyName, setFamilyName] = useState(state.family.name);
-  const [motto, setMotto] = useState(state.family.motto);
+  const [familyDraft, setFamilyDraft] = useState<Partial<FamilyState['family']>>({});
+  const { name:familyName, motto } = { ...state.family, ...familyDraft };
   const currentId = state.members.some(m => m.id === activeMemberId) ? activeMemberId : state.members[0]?.id ?? '';
   const editingMember = state.members.find(m => m.id === editId);
   const editingMessage = state.messages.find(m => m.id === editId);
   const editingWish = state.wishes.find(w => w.id === editId);
-  useEffect(() => { setFamilyName(state.family.name); setMotto(state.family.motto); }, [state.family.name, state.family.motto]);
   const nameOf = (id: string) => id === 'all' ? '우리 가족 모두' : state.members.find(m => m.id === id)?.name ?? '가족';
 
   async function commit(next: FamilyState, success: string) {
@@ -72,7 +71,7 @@ export default function Family({ state, activeMemberId, onChange, notify, isDemo
     await commit({ ...state, members: editId ? state.members.map(m => m.id === editId ? member : m) : [...state.members, member] }, `${name}의 프로필을 저장했어요.`);
   }
   function memberReferenced(id: string) {
-    return state.tasks.some(t => t.memberId === id) || state.goals.some(t => t.memberId === id) || state.events.some(t => t.memberId === id) || state.transactions.some(t => t.memberId === id) || state.redemptions.some(t => t.memberId === id || t.giverId === id) || state.messages.some(t => t.fromId === id || t.toId === id) || state.wishes.some(t => t.fromId === id || t.assigneeId === id) || state.photos.some(t => t.memberId === id) || state.story?.photos?.some(p => p.members?.includes(id) || p.reactions?.some(r => r.memberId === id) || p.comments?.some(comment => comment.memberId === id)) || state.story?.guestbook?.some(n => n.memberId === id);
+    return state.acornReturns?.some(r => r.memberId === id || r.byId === id || r.undone?.byId === id) || state.tasks.some(t => t.memberId === id) || state.goals.some(t => t.memberId === id) || state.events.some(t => t.memberId === id) || state.transactions.some(t => t.memberId === id) || state.redemptions.some(t => t.memberId === id || t.giverId === id) || state.messages.some(t => t.fromId === id || t.toId === id) || state.wishes.some(t => t.fromId === id || t.assigneeId === id) || state.photos.some(t => t.memberId === id) || state.story?.photos?.some(p => p.members?.includes(id) || p.reactions?.some(r => r.memberId === id) || p.comments?.some(comment => comment.memberId === id)) || state.story?.guestbook?.some(n => n.memberId === id);
   }
   function exportData() {
     const contents = JSON.stringify({ app: '모아집', exportedAt: new Date().toISOString(), data: state }, null, 2);
@@ -113,7 +112,7 @@ export default function Family({ state, activeMemberId, onChange, notify, isDemo
     {tab === 'album' && <Story key={familyScope} familyScope={familyScope} onSync={onSync} supabase={supabase} state={state} activeMemberId={currentId} onChange={onChange} isDemo={isDemo} notify={notify} onBack={onBack ?? (() => setTab('heart'))}/> }
     {tab === 'settings' && <>
       <div className="sx-family-card"><img className="sx-family-logo" src="/brand/symbol.svg" alt="모아집 로고"/><span className="sx-eyebrow">우리 가족이 모이는 곳</span><h2>{state.family.name}</h2><p>{state.family.motto || '작은 약속이 모여, 다정한 우리집.'}</p><div className="sx-family-faces">{state.members.map(m => <span key={m.id}><Avatar member={m} size={45}/><strong>{m.name}</strong></span>)}</div><span className="sx-family-card-footer">서로를 아끼는 마음이 우리 가족의 이름이에요.</span></div>
-      <div className="sx-card"><div className="sx-section-heading"><h2>우리집 이름과 한마디</h2><House size={20}/></div><form className="sx-form" onSubmit={async e => { e.preventDefault(); if (!familyName.trim()) return; await commit({ ...state, family: { name: familyName.trim(), motto: motto.trim() } }, '우리집 소개를 저장했어요.'); }}><div className="sx-form-pair"><label>우리집 이름<input required value={familyName} maxLength={40} onChange={e => setFamilyName(e.target.value)} placeholder="예: 다정한 우리집"/></label><label>우리 가족 한마디<input value={motto} maxLength={120} onChange={e => setMotto(e.target.value)} placeholder="예: 오늘도 서로에게 다정하게"/></label></div><div className="sx-form-footer"><button type="submit" className="sx-button sx-secondary" disabled={busy}>{busy ? '저장 중…' : '우리집 소개 저장'}</button></div></form></div>
+      <div className="sx-card"><div className="sx-section-heading"><h2>우리집 이름과 한마디</h2><House size={20}/></div><form className="sx-form" onSubmit={async e => { e.preventDefault(); if (!familyName.trim()) return; if(await commit({ ...state, family: { name: familyName.trim(), motto: motto.trim() } }, '우리집 소개를 저장했어요.'))setFamilyDraft({}); }}><div className="sx-form-pair"><label>우리집 이름<input required value={familyName} disabled={busy} maxLength={40} onChange={e => setFamilyDraft({...familyDraft,name:e.target.value})} placeholder="예: 다정한 우리집"/></label><label>우리 가족 한마디<input value={motto} disabled={busy} maxLength={120} onChange={e => setFamilyDraft({...familyDraft,motto:e.target.value})} placeholder="예: 오늘도 서로에게 다정하게"/></label></div><div className="sx-form-footer"><button type="submit" className="sx-button sx-secondary" disabled={busy}>{busy ? '저장 중…' : '우리집 소개 저장'}</button></div></form></div>
       <div className="sx-section-heading"><h2>우리 가족 프로필 <span>{state.members.length}</span></h2><button type="button" className="sx-button sx-secondary" onClick={() => open('member')} disabled={state.members.length >= 16}><Plus size={16}/>가족 추가</button></div><div className="sx-profile-grid">{state.members.map(member => <article className="sx-profile-card" key={member.id}><button className="sx-icon-button sx-profile-edit" aria-label={`${member.name} 프로필 수정`} onClick={() => open('member', member.id)}><Pencil size={16}/></button><Avatar member={member} size={58}/><h3>{member.name}</h3><span className="sx-badge">{member.role === 'adult' ? '어른 가족' : '어린 가족'}</span><p>{member.mood || '오늘의 기분을 알려 주세요'}</p><span className="sx-profile-birthday"><Cake size={15}/>{member.birthday ? `${Number(member.birthday.slice(5,7))}월 ${Number(member.birthday.slice(8,10))}일 생일` : '생일을 등록해 주세요'}</span></article>)}</div>
       <div className="sx-settings-grid"><div className="sx-card"><span className="sx-stamp"><ShieldCheck size={25}/></span><h3>기록과 가족 프로필</h3><p>가족이 각자의 이름과 아바타로 기록을 남길 수 있어요. 프로필을 바꿔도 로그인 계정이나 접근 권한은 바뀌지 않아요.</p><button type="button" className="sx-button sx-secondary" onClick={exportData}><Download size={17}/>가족 기록 내려받기</button><small className="sx-muted">JSON 기록 파일 · 사진은 주소로 포함돼요</small></div><div className="sx-card"><span className="sx-stamp sx-lilac"><Smartphone size={25}/></span><h3>휴대폰에서 앱처럼 열어요</h3><p><strong>아이폰 Safari</strong><br/>하단 공유 버튼 → ‘홈 화면에 추가’</p><p><strong>안드로이드 Chrome</strong><br/>오른쪽 위 메뉴 → ‘홈 화면에 추가’</p><p className="sx-hint">브라우저와 로그인 상태에 따라 표시 방식이 다를 수 있어요. 앱을 닫은 뒤의 푸시 알림은 지원하지 않아요.</p></div></div>
       <a className="sx-brand-link" href="/brand/brand-guide.html" target="_blank" rel="noreferrer"><span className="sx-stamp sx-small"><Palette size={20}/></span><div><strong>모아집 브랜드 보기</strong><span>우리 가족을 닮은 로고, 색상, 아바타</span></div><ArrowUpRight size={21}/></a>

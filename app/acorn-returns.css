@@ -1,0 +1,67 @@
+.rail-tabs .ac-open {
+  background: #fff1e5;
+  color: #933317;
+  border-radius: 12px;
+  font-size: 15px;
+  flex: 0 0 auto;
+  height: 44px;
+  padding-inline: 13px;
+  align-self: center;
+}
+.rail-modal .ac-form,
+.rail-modal .ac-form form { display: grid; gap: 14px; min-width: 0; }
+.rail-modal .ac-form label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  color: #443328;
+  font-weight: 750;
+  font-size: 15px;
+}
+.ac-form h3, .ac-history h3 { font-size: 18px; font-weight: 820; }
+.ac-person, .ac-summary div, .ac-history h3 { display: flex; align-items: center; gap: 10px; }
+.ac-person { min-width: 0; }
+.ac-person label { flex: 1; }
+.ac-person .avatar { flex: none; border-radius: 50%; }
+.rail-modal .ac-form :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1.5px solid #cec4bc;
+  background: white;
+  color: #30241b;
+  font-size: 16px;
+  font-weight: 550;
+  padding: 10px;
+}
+.rail-modal .ac-form :is(input,select,button):focus-visible { outline: 3px solid #ba441f; outline-offset: 1px; }
+.ac-amounts, .ac-confirm { display: grid; gap: 7px; }
+.ac-amounts { grid-template-columns: repeat(4, minmax(0,1fr)); margin-top: -6px; }
+.ac-confirm { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
+.rail-modal .ac-confirm button:first-child,
+.rail-modal .ac-amounts button,
+.rail-modal .ac-history button {
+  color: #624127;
+  border-radius: 12px;
+  background: #f7f3ee;
+  font-size: 15px;
+  font-weight: 720;
+}
+.rail-modal .ac-amounts button[aria-pressed=true] { color: #ac321a; background: #ffede3; box-shadow: inset 0 0 0 2px #d94721; }
+.rail-modal .ac-form button:disabled { cursor: default; }
+.ac-summary, .ac-success { border-radius: 16px; padding: 16px; }
+.ac-summary { background: #fff4df; color: #66472b; }
+.ac-summary div { margin-top: 10px; font-size: 20px; flex-wrap: wrap; }
+.ac-summary strong { color: #a73219; font-weight: 800; }
+.ac-success { background: #edf7eb; color: #285032; font-weight: 700; }
+.ac-history { padding-block: 10px; }
+.ac-history article { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #ece5e0; padding-block: 12px; }
+.ac-history article > div { min-width: 0; flex: 1; }
+.ac-history small { display: block; font-size: 14px; color: #685e57; }
+.ac-history p { margin-block: 3px; }
+.rail-modal .ac-history button { padding: 8px 12px; color: #9d3219; background: #ffefe4; }
+@media (max-width: 389px) {
+  .rail-tabs:has(.ac-open) button { font-size: 15px; }
+  .rail-tabs .ac-open { padding-inline: 9px; }
+}

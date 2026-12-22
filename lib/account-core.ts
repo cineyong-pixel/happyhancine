@@ -29,11 +29,17 @@ function signedOut() {
   return res;
 }
 
-export async function currentSession(raw:string): Promise<User|null> {
+// A guest has at most one invitation. Resolve it with the session in one
+// round trip. Every privileged operation still rechecks membership.
+type SessionUser = User & { familyOwner:string; familyScope:string };
+export async function currentSession(raw:string): Promise<SessionUser|null> {
   if (!raw || !databaseConfigured()) return null;
-  const [user] = await query<User>(
-    `SELECT u.id,u.username,u.auth_version,u.phone_digest IS NOT NULL AS "phoneLinked"
+  const [user] = await query<SessionUser>(
+    `SELECT u.id,u.username,u.auth_version,u.phone_digest IS NOT NULL AS "phoneLinked",
+            COALESCE(i.owner,u.id) AS "familyOwner",
+            CASE WHEN i.id IS NULL THEN u.id::text ELSE u.id::text || ':' || i.id::text END AS "familyScope"
      FROM moajip.sessions s JOIN moajip.users u ON u.id=s.user_id
+     LEFT JOIN moajip.family_invitations i ON i.guest=u.id
      WHERE s.digest=$1 AND s.expires_at>now() AND s.auth_version=u.auth_version`, [digest(raw)]);
   return user ?? null;
 }

@@ -1,0 +1,11 @@
+.st-picks { margin-top: 14px; }
+.st-picks p { font-size: 16px; font-weight: 800; color: #382921; line-height: 1.55; }
+.st-picks small { display: block; font-size: 14px; font-weight: 500; color: #665349; }
+.st-picks > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 8px; }
+.st-picks button { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; min-height: 44px; }
+.st-picks button img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.st-picks button[aria-pressed=true] { outline: 3px solid #dd4427; outline-offset: 1px; }
+.st-picks button svg { position:absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; border-radius: 50%; color: white; background: #c6361a; padding: 3px; stroke-width: 3; }
+.st-preparing { width: 19px; height: 19px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: st-preparing .7s linear infinite; }
+@keyframes st-preparing { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .st-preparing { animation:none; } }

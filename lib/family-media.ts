@@ -52,12 +52,11 @@ export async function uploadMedia(request: Request, family: Family, kind: Kind, 
   const n = params.length;
   try {
     const store = serverStorage();
-    await flushMediaDeletes();
     const id = crypto.randomUUID();
     const key = store ? family.userId + '/' + kind + '/' + id : null;
     // Reserve the upload under its final immutable key before doing network
     // I/O. A dead worker leaves a bounded pending row for the next sweep.
-    const [row] = await query<{ allowed: boolean; id: string | null }>(
+    const reserve = () => query<{ allowed: boolean; id: string | null }>(
       `WITH access AS (${sql}), home AS (
           SELECT owner FROM access JOIN moajip.family_states ON user_id = owner
         ), uploaded AS (
@@ -71,6 +70,14 @@ export async function uploadMedia(request: Request, family: Family, kind: Kind, 
         ) SELECT EXISTS (SELECT FROM home) AS allowed, (SELECT id FROM uploaded) AS id`,
       [...params, id, kind, mime, store ? null : Buffer.from(bytes).toString('base64'), key, store ? bytes.length : null],
     );
+    // Saves and explicit deletions already drain the cleanup queue. Only
+    // wait for cleanup here if this household ran out of slots. Another
+    // concurrent photo can also win the randomly selected slot, so retry.
+    let [row] = await reserve();
+    if (row?.allowed && !row.id) {
+      await flushMediaDeletes();
+      [row] = await reserve();
+    }
     if (!row?.allowed) return changed();
     if (!row.id) return json({ error: '올리는 중인 파일이 많아요. 잠시 후 다시 시도해 주세요.' }, 429);
     if (store && key) {

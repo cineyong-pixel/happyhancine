@@ -42,7 +42,18 @@ export async function PUT(request: Request) {
       : await saveSitesFamily(env.DB, user.userId, JSON.stringify(state), version);
     if (!saved) return json({ error: '다른 창에서 가족 기록이 바뀌었어요. 새로고침 후 다시 시도해 주세요.', code: 'VERSION_CONFLICT' }, 409);
     if (!env.DB && process.env.MOAJIP_STORAGE_SECRET) {
-      await (await import('@/lib/family-media')).flushMediaDeletes();
+      // The transaction has already queued removed files durably. Don't make
+      // each tap wait for the storage sweep, or report a failed save on cleanup.
+      const cleanup = async () => {
+        const { flushMediaDeletes } = await import('@/lib/family-media');
+        await flushMediaDeletes();
+      };
+      try {
+        const { after } = await import('next/server');
+        after(cleanup);
+      } catch {
+        await cleanup().catch(() => {}); // Runtimes without a request lifecycle
+      }
     }
     return json({ version: version + 1 });
   } catch (error) {

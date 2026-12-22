@@ -30,6 +30,11 @@ export const familyStateSchema = z.object({
   transactions: z.array(z.object({ id, memberId: id, type: z.enum(['income', 'expense', 'saving', 'withdraw']), amount: money.refine(v => v > 0), note: z.string().max(300), date }).strict()).max(5000),
   rewards: z.array(z.object({ id, title, cost: z.number().int().min(1).max(1_000_000), emoji: small }).strict()).max(200),
   redemptions: z.array(z.object({ id, rewardId: id, title, cost: z.number().int().min(1).max(1_000_000), memberId: id, date, status: z.enum(['requested', 'preparing', 'given', 'cancelled']), reply: z.string().max(180).optional(), eventId: id.optional(), giverId: id.optional() }).strict()).max(3000),
+  acornReturns: z.array(z.object({
+    id, memberId: id, byId: id, amount: z.number().int().min(1).max(1_000_000),
+    reason: z.string().trim().min(1).max(100), date,
+    undone: z.object({ byId: id, date }).strict().optional(),
+  }).strict()).max(3000).optional(),
   messages: z.array(z.object({ id, fromId: id, toId: id, text: z.string().trim().min(1).max(3000), kind: z.enum(['message', 'love']), createdAt: timestamp }).strict()).max(5000),
   wishes: z.array(z.object({ id, fromId: id, title, assigneeId: id, status: z.enum(['open', 'accepted', 'done']), createdAt: timestamp, proposedBy: id.optional(), pendingReply: z.boolean().optional(), proposalDate: optionalDate.optional(), proposalTime: time.optional(), dueDate: optionalDate.optional(), time: time.optional() }).strict().refine(wish => !wish.time || wish.dueDate !== '', { message: '시간을 정하려면 부탁 날짜도 골라 주세요.', path: ['time'] })).max(1000),
   photos: z.array(z.object({ id, url: z.string().regex(/^\/api\/photos\/[a-zA-Z0-9_-]{1,80}$/), caption: z.string().max(500), date, memberId: id }).strict()).max(1000),
@@ -39,6 +44,7 @@ export const familyStateSchema = z.object({
 export const stateUpdateSchema = z.object({ state: familyStateSchema, version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1) }).strict();
 
 export function validateRelationships(state: FamilyState): string | null {
+  const today = koreaDate();
   const members = new Set(state.members.map(member => member.id));
   if (members.has('all')) return '가족 구성원의 이름표가 올바르지 않아요.';
   const reference = (value: string) => value === 'all' || members.has(value);
@@ -59,10 +65,21 @@ export function validateRelationships(state: FamilyState): string | null {
     if (!rewardIds.has(item.rewardId)) return '이미 신청한 선물은 선물 목록에 남겨 주세요.';
     if (item.giverId !== undefined && !members.has(item.giverId)) return '선물을 준비해 줄 가족을 확인해 주세요.';
   }
+  const returnIds = new Set<string>();
+  for (const item of state.acornReturns ?? []) {
+    if (returnIds.has(item.id)) return '도토리 회수 기록이 중복되어 있어요.';
+    returnIds.add(item.id);
+    // Existing receipts survive a later profile role change, like gift records.
+    if (!members.has(item.memberId) || !members.has(item.byId) ||
+        (item.undone && !members.has(item.undone.byId))) return '도토리 회수 기록의 가족을 확인해 주세요.';
+    if (item.date > today || (item.undone && (item.undone.date < item.date || item.undone.date > today))) {
+      return '도토리 회수 날짜를 확인해 주세요.';
+    }
+  }
   for (const task of state.tasks) {
     if (new Set(task.completions).size !== task.completions.length) return '같은 날의 완료 기록이 중복되어 있어요.';
     for (const day of task.completions) {
-      if (day > koreaDate() || day < task.date || (task.repeat === 'once' && day !== task.date)) return '완료일과 약속 날짜를 확인해 주세요.';
+      if (day > today || day < task.date || (task.repeat === 'once' && day !== task.date)) return '완료일과 약속 날짜를 확인해 주세요.';
       const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
       if (task.repeat === 'weekdays' && (weekday === 0 || weekday === 6)) return '평일 약속의 완료일을 확인해 주세요.';
     }
@@ -71,7 +88,7 @@ export function validateRelationships(state: FamilyState): string | null {
     if (event.endTime && (!event.time || event.endTime < event.time)) return '일정의 시작·종료 시간을 확인해 주세요.';
   }
   for (const memberId of [...members, 'all']) {
-    if (pointsFor(state, memberId) < 0) return '이미 사용한 도토리보다 남은 도토리가 적어요. 선물 신청 내역을 먼저 확인해 주세요.';
+    if (pointsFor(state, memberId, today) < 0) return '도토리가 부족해요. 선물 신청과 회수 내역을 확인해 주세요.';
     const wallet = moneyFor(state, memberId);
     if (wallet.balance < 0 || wallet.saved < 0) return '지갑 잔액 또는 저금한 금액이 부족해요.';
     if (!Number.isSafeInteger(wallet.balance) || !Number.isSafeInteger(wallet.saved)) return '지갑 금액이 기록 가능한 범위를 넘었어요.';

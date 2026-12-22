@@ -20,17 +20,20 @@ export default function RequestInbox({state,active,saving,onOpen,onAdd,onSave}:P
  const id=person?.id||(state.members.some(m=>m.id===who)?who:state.members[0]?.id);
  const list=inboxFor(state.wishes,id);
  const [box,setBox]=useState<'in'|'out'>(list[0]?.fromId===id?'out':'in');
+ const [past,setPast]=useState(false);
  const [editing,setEditing]=useState<Wish|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const lock=useRef(false);
- const entries=list.filter(w=>box==='out'?w.fromId===id:w.fromId!==id);
+ const group=list.filter(w=>box==='out'?w.fromId===id:w.fromId!==id);
+ const finished=group.filter(w=>w.status==='done').length;
+ const entries=group.filter(w=>(w.status==='done')===past);
  const name=(key:string)=>state.members.find(m=>m.id===key)?.name||'우리 가족';
  async function save(item:Wish){
    if(lock.current||saving)return;
    lock.current=true;setBusy(true);setError('');
    try{
-    if(await onSave(item))setEditing(null);
+    if(await onSave(item)){setEditing(null);if(past&&item.status!=='done')setPast(false)}
     else setError('저장하지 못했어요. 다시 시도해 주세요.');
    }catch{setError('저장하지 못했어요. 연결을 확인해 주세요.')}
    finally{lock.current=false;setBusy(false)}
@@ -45,12 +48,14 @@ export default function RequestInbox({state,active,saving,onOpen,onAdd,onSave}:P
    try{void save(proposeTime(editing,id,day,time))}catch{setError('제안할 시간을 다시 확인해 주세요.')}
  }
  return <section className="mp-inbox">
-   {!person&&<label className="mp-viewer">누구의 부탁함을 볼까요?<select value={id} onChange={e=>{setWho(e.target.value);setBox(inboxFor(state.wishes,e.target.value)[0]?.fromId===e.target.value?'out':'in')}}>{state.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+   {!person&&<label className="mp-viewer">누구의 부탁함을 볼까요?<select value={id} onChange={e=>{setWho(e.target.value);setPast(false);setBox(inboxFor(state.wishes,e.target.value)[0]?.fromId===e.target.value?'out':'in')}}>{state.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
    <div className="mp-inbox-tabs">{(['in','out'] as const).map(tab=>{
      const count=list.filter(w=>wishTurn(w,id)&&(tab==='out'?w.fromId===id:w.fromId!==id)).length;
-     return <button key={tab} aria-pressed={box===tab} onClick={()=>setBox(tab)}>{tab==='in'?'받은 부탁':'보낸 부탁'}{count>0&&<span>{count}</span>}</button>})}</div>
+     return <button key={tab} aria-pressed={box===tab} onClick={()=>{setPast(false);setBox(tab)}}>{tab==='in'?'받은 부탁':'보낸 부탁'}{count>0&&<span>{count}</span>}</button>})}</div>
    {error&&!editing&&<p role="alert" className="mp-error">{error}</p>}
-   {!entries.length&&<div className="mp-empty"><Heart/><h3>{box==='in'?'받은 부탁이 없어요':'보낸 부탁이 없어요'}</h3><p>같이 하고 싶은 일이 있으면 가족에게 부탁해 보세요.</p></div>}
+   {(past||finished>0)&&<button type="button" className="mp-show-finished" aria-pressed={past} onClick={()=>setPast(!past)}>{past?'진행 중인 부탁 보기':'완료한 부탁 '+finished+'개 보기'}</button>}
+   {!entries.length&&finished>0&&<div role="status" className="mp-cleared"><Check size={22}/>부탁을 모두 해냈어요!</div>}
+   {!entries.length&&!finished&&<div className="mp-empty"><Heart/><h3>{box==='in'?'받은 부탁이 없어요':'보낸 부탁이 없어요'}</h3><p>같이 하고 싶은 일이 있으면 가족에게 부탁해 보세요.</p></div>}
    {entries.map(w=>{
       const sender=state.members.find(m=>m.id===w.fromId);
       const proposer=w.proposedBy||w.fromId, reply=proposer!==w.fromId;

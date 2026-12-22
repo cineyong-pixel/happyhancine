@@ -1,0 +1,103 @@
+/* The same room is used for the live family wall and the editable preview. */
+.st-room .room-glow { position:absolute;inset:0;pointer-events:none }
+.st-room.st-snow .st-room-bg { filter:saturate(.75) brightness(1.05) }
+.st-snow .room-glow { background:radial-gradient(ellipse at 18% 20%,#e3f6ffdd,transparent 41%),linear-gradient(#97d3ff69,transparent) }
+.st-blossom .room-glow { background:radial-gradient(ellipse at 15% 24%,#ffb5d9bd,transparent 42%),linear-gradient(160deg,#ec77a246,transparent 58%,#ffacd859) }
+.st-evening .room-glow { background:radial-gradient(circle at 47% 20%,#ffe496a1,transparent 32%),linear-gradient(145deg,#352461ad,transparent 65%,#4d2e643b) }
+.st-forest .room-glow { background:radial-gradient(ellipse at 15% 18%,#92dd6377,transparent 42%) }
+.st-party .room-glow { background:radial-gradient(ellipse at 27% 3%,#ff8b4854,transparent 52%),radial-gradient(circle at 96% 96%,#ffc13170,transparent 46%) }
+.st-blossom .st-season b,.st-snow .st-season b { font-size:6cqw }
+.room-frame-oak { --frame:#c78844 }
+.room-frame-cream { --frame:#fffbf1 }
+.room-frame-peach { --frame:#ff9673 }
+.room-frame-mint { --frame:#83c4ac }
+.st-room:not(.room-frame-oak) .st-wall { box-shadow:0 0 0 1.05cqw var(--frame),0 .9cqw 1.4cqw .7cqw #55311644 }
+.st-room .room-piece {
+  display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);
+  width:14%;aspect-ratio:1;margin:0;padding:0;background:none;border:0;
+  user-select:none;pointer-events:none;
+}
+.room-piece svg,.room-items button>svg:first-child { filter:drop-shadow(0 2px 1px #74260a32);pointer-events:none }
+.room-piece svg { width:100%;height:100%;display:block }
+.room-edit { touch-action:manipulation;user-select:none }
+.st-room button.room-piece { cursor:grab;touch-action:none;pointer-events:auto;min-width:38px;border-radius:14px }
+.st-room .room-piece[aria-pressed=true] { outline:2px dashed #be391f;outline-offset:1px;background:#fff9e64d;z-index:2 }
+.st-room button.room-piece:active { cursor:grabbing }
+.st-room .room-piece:focus-visible { outline:3px solid #bd3116 }
+/* Keep avatars outside the draggable floor, even with a large family. */
+.st-room-page .room-family { position:relative;inset:auto;max-width:100%;container-type:inline-size }
+.st-residents.room-family summary {
+  min-height:44px;width:100%;justify-content:center;background:none;border:0;box-shadow:none;
+  color:#6b4935;padding-inline:0;
+}
+.st-residents.room-family summary b { margin-inline:9px 3px;font-size:14px;white-space:nowrap }
+.room-family summary:has(.avatar:nth-child(10)) .avatar+.avatar { margin-left:-13px }
+.room-family[open] summary svg { transform:rotate(180deg) }
+.st-residents.room-family>div { right:50%;transform:translateX(50%);max-height:58cqw }
+.st-room-page .st-toolbar { display:grid;grid-template-columns:minmax(0,1fr) 44px 1px auto;gap:7px;padding:5px 10px }
+.st-room-page .st-choice { justify-content:flex-start;min-width:0;overflow:hidden;text-align:left }
+.st-room-page .st-choice svg { flex:none }
+.st-room-page .st-choice span { min-width:0;overflow:hidden;text-overflow:ellipsis }
+.st-room-page .st-choice small { display:block;font-size:12px;color:#875133;line-height:1.2 }
+.st-room-page .st-toolbar>span { margin:0 }
+.st-room-page .st-toolbar button:last-child { padding-inline:6px }
+.room-spinning { animation:room-spin 4s linear infinite }
+@keyframes room-spin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce) { .room-spinning { animation:none } }
+
+.st-book .sx-modal:has(.room-studio,.room-music) { padding:20px;max-height:calc(100dvh - 28px) }
+.st-book .sx-modal:has(.room-studio,.room-music) .sx-modal-head { margin-bottom:12px }
+.st-book .sx-modal:has(.room-studio,.room-music) h2 { color:#3b2b23;font-size:22px }
+.room-studio,.room-music { border:0;padding:0;margin:0;color:#3a2b23;min-width:0 }
+.room-studio .st-room { max-width:min(100%,48dvh);margin-inline:auto;border-radius:16px }
+.room-studio p,.room-music p { color:#675448;font-size:14px;line-height:1.45;margin:10px 0;text-align:center;word-break:keep-all }
+.room-studio .room-tabs,.room-tools { display:flex;align-items:center;justify-content:space-between;gap:4px }
+.room-tabs { padding:4px;border-radius:15px;background:#f8efe4;margin-top:12px }
+.room-studio .room-tabs button { flex:1;min-height:42px;border-radius:12px;font-size:16px;color:#706157 }
+.room-studio .room-tabs button[aria-pressed=true] { background:#fff;color:#af381e;box-shadow:0 2px 5px #94561e22;font-weight:800 }
+.room-choices { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-block:10px }
+.room-choices button,.room-tracklist button {
+  min-width:0;border:1px solid #e9e2d8;border-radius:13px;text-align:center;
+  font-size:14px;font-weight:700;background:white;position:relative;
+}
+.room-choices button { display:grid;justify-items:center;align-items:center;gap:3px;min-height:66px;padding:5px 1px }
+.room-choices button[aria-pressed=true],.room-tracklist button[aria-pressed=true] {
+  background:#fff1e7;color:#a93721;border-color:#ed6845;box-shadow:inset 0 0 0 1px #ed6845
+}
+.room-items button>svg:first-child { width:34px;height:34px }
+.room-items button>svg:nth-child(2) { position:absolute;right:2px;top:2px;stroke-width:3;color:#b23b20 }
+.room-themes { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.room-themes span { font-size:23px }
+.room-swatch { width:32px;height:28px;border:5px solid var(--frame);border-radius:3px;box-shadow:0 1px 4px #51332145;background:#fff4db }
+.room-tools button { display:flex;align-items:center;gap:3px;font-size:14px;letter-spacing:-.04em;min-height:42px }
+.room-tools button:disabled { opacity:.38 }
+.room-tools button:last-child:not(:nth-child(2)) { color:#ad331f }
+.room-tools+.st-primary,.room-music .st-primary { min-height:50px;margin-top:6px }
+
+.room-now,.room-music label,.room-tracklist button { display:flex;align-items:center;gap:12px }
+.room-now { border-radius:18px;background:linear-gradient(115deg,#ffe9ce,#ffedeb);padding:13px;color:#593624 }
+.room-now>svg { color:#3d302b;fill:#dea061;flex-shrink:0 }
+.room-now button { display:grid;place-items:center;flex:none;min-width:44px;min-height:44px;margin-left:auto;border-radius:50%;background:#bd3921;color:white }
+.room-music label { padding:2px 4px;white-space:nowrap;font-size:14px;font-weight:700 }
+.room-music label span:last-child { min-width:40px;text-align:right }
+.room-music input { flex:1;min-width:0;min-height:44px;width:100%;accent-color:#cb3d1e;cursor:pointer }
+.room-music strong,.room-music small { display:block;word-break:keep-all }
+.room-music strong { font-size:16px;line-height:1.45 }
+.room-music small { font-size:13px;font-weight:550;color:#72543d }
+.room-tracklist { display:grid;gap:5px }
+.room-tracklist button { min-height:55px;width:100%;padding:7px 12px;text-align:left }
+.room-tracklist button>span,.room-tracklist button>svg:first-child { color:#a2492d;width:22px;text-align:center }
+.room-tracklist button>svg:last-child { margin-left:auto;color:#b4391f }
+@media(max-width:420px){
+  .st-book .sx-modal:has(.room-studio,.room-music) { padding:16px }
+  .room-choices button,.room-tools button { font-size:13px }
+  .room-choices button { min-height:60px }
+  .room-now { gap:8px;padding:10px }
+  .room-tracklist button { gap:7px;padding-inline:8px }
+  .st-room-page .st-toolbar { gap:4px;padding-inline:6px }
+  .room-music small { font-size:12px }
+}
+@media(max-width:360px){
+  .st-room-page .st-toolbar button:last-child { padding-inline:3px }
+  .room-now>svg { width:32px }
+}

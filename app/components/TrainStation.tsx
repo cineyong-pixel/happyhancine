@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronRight, ChevronDown, Gift, Heart, Camera, Pencil, Plus, TrainFront, Play, CalendarDays, X } from 'lucide-react';
 import type { FamilyState, Redemption, Reward } from '@/lib/types';
-import { koreaDate, pointsFor, uid } from '@/lib/data';
+import { koreaDate, pointsFor, returnedAcorns, uid } from '@/lib/data';
 import { Avatar } from './Common';
+import { AcornHistory, AcornReturns } from './AcornReturns';
 import { TrainRide, type RideProps } from './TrainRide';
 import { createTrainRequest, prepareTrain, transitionTrain } from '@/lib/train';
 
 type Props = {
   state: FamilyState;
   memberId: string;
+  viewerId: string;
   onChange: (next: FamilyState) => Promise<boolean>;
   notify: (text: string) => void;
   isDemo: boolean;
@@ -26,7 +28,7 @@ type Sheet = { kind: 'send'; id: string; rewardId: string; memberId: string; cos
 const number = (value: number) => value.toLocaleString('ko-KR');
 function TrainDialog({ title, children, onClose, busy }: { title: string; children: ReactNode; onClose: () => void; busy: boolean }) {
   const node = useRef<HTMLDivElement>(null), titleId = useId(), current = useRef({ onClose, busy });
-  current.current = { onClose, busy };
+  useLayoutEffect(() => { current.current = { onClose, busy }; }, [onClose,busy]);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -67,11 +69,14 @@ function subject(name: string) {
 }
 const day = (date:string) => new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Seoul'}).format(new Date(date+'T12:00:00+09:00'));
 
-export default function TrainStation({ state, memberId, onChange, notify, isDemo, onAddReward, onEditReward, onEarnAcorns, onStartFamily, onAlbum, onSchedule }: Props) {
+export default function TrainStation({ state, memberId, viewerId, onChange, notify, isDemo, onAddReward, onEditReward, onEarnAcorns, onStartFamily, onAlbum, onSchedule }: Props) {
   const member = state.members.find(m=>m.id===memberId);
   const adult = member?.role==='adult';
   const adults = state.members.filter(m=>m.role==='adult');
+  const canManage = adults.some(m => viewerId === 'all' || m.id === viewerId);
+  const [managing, setManaging] = useState(false);
   const balance = pointsFor(state,memberId);
+  const taken = returnedAcorns(state, memberId);
   const [whole, setWhole] = useState(adult);
   const own = state.redemptions.filter(r=>r.memberId===memberId);
   const visible = (whole?state.redemptions:own).slice().reverse();
@@ -93,7 +98,7 @@ export default function TrainStation({ state, memberId, onChange, notify, isDemo
   const timer = useRef<ReturnType<typeof setTimeout>|null>(null);
   const locked = useRef(false), alive = useRef(true);
   const latest = useRef(state);
-  latest.current = state;
+  useLayoutEffect(() => { latest.current = state; }, [state]);
   const ticket = sheet?.kind==='send'?sheet:null;
   const changing = sheet && sheet.kind!=='send' ? state.redemptions.find(r=>r.id===sheet.id):undefined;
   const schedule = state.events.find(e=>e.id===changing?.eventId);
@@ -107,9 +112,10 @@ export default function TrainStation({ state, memberId, onChange, notify, isDemo
     alive.current = true;
     return ()=> {alive.current=false;if(timer.current)clearTimeout(timer.current);};
   },[]);
-  useEffect(()=>{
-    if(sheet && !ticket && !changing) { setSheet(null); setError('기차 소식이 바뀌었어요. 다시 확인해 주세요.'); }
-  }, [sheet,ticket,changing]);
+  if (sheet && !ticket && !changing) {
+    setSheet(null);
+    setError('기차 소식이 바뀌었어요. 다시 확인해 주세요.');
+  }
 
   function pick(reward:Reward) {
     select(reward.id);setError('');setLoaded(true);
@@ -214,6 +220,8 @@ export default function TrainStation({ state, memberId, onChange, notify, isDemo
     <div className="rail-tabs" role="group" aria-label="보상기차 메뉴">
       <button type="button" aria-pressed={!news} onClick={()=>changePage(false)}>선물 고르기</button>
       <button type="button" aria-pressed={news} onClick={()=>changePage(true)}>기차 소식{underway.length>0&&<span>{underway.length}</span>}</button>
+      {canManage && <button type="button" className="ac-open" disabled={busy} aria-haspopup="dialog"
+        onClick={() => { setError(''); setManaging(true); }}>도토리 회수</button>}
     </div>
     {!news ? <>
       <header className="rail-head"><h2>우리집 선물함</h2>
@@ -247,13 +255,20 @@ export default function TrainStation({ state, memberId, onChange, notify, isDemo
       {!visible.length&&<div className="rail-empty"><TrainFront size={34}/>아직 출발한 기차가 없어요.</div>}
       {previous.length>(underway.length?0:1)&&<details className="rail-past"><summary>지난 기차 이야기<ChevronDown size={18}/></summary>{previous.slice(underway.length?0:1).map(newsCard)}</details>}
     </>}
-    {!sheet&&busyNote}
+    {!sheet&&!managing&&busyNote}
     {isDemo&&onStartFamily&&<button type="button" className="rail-demo" onClick={onStartFamily}>체험 중 · 우리 가족 시작하기 <ChevronRight size={15}/></button>}
 
+    {managing && canManage && <TrainDialog title="도토리 회수" busy={busy}
+      onClose={() => { setManaging(false); setError(''); }}>
+      <AcornReturns state={state} viewerId={viewerId} passengerId={memberId} busy={busy} save={save} error={error} clearError={() => setError('')}/>
+    </TrainDialog>}
+
     {ledger&&<TrainDialog title="도토리 내역" busy={false} onClose={()=>setLedger(false)}>
-      <dl className="rail-ledger"><div><dt>모은 도토리</dt><dd>{number(used+balance)}개</dd></div>
+      <dl className="rail-ledger"><div><dt>모은 도토리</dt><dd>{number(used+balance+taken)}개</dd></div>
         <div><dt>사용한 도토리</dt><dd>−{number(used)}개</dd></div>
+        {taken>0&&<div><dt>회수한 도토리</dt><dd>−{number(taken)}개</dd></div>}
         <div><dt>남은 도토리</dt><dd>{number(balance)}개</dd></div></dl>
+      <AcornHistory state={state} memberId={memberId}/>
       <p className="rail-note">선물을 고르는 동안은 도토리가 그대로예요. 기차가 출발할 때 한 번만 사용하고 선물을 받기 전 취소하면 돌려받아요.</p>
       <p className="rail-note">선물은 지정한 가족이 직접 준비해요. 기차 영상은 다시 봐도 도토리가 줄지 않아요.</p>
       {own.slice().reverse().map(r=><div className="rail-history" key={r.id}><span>{day(r.date)} · {r.title}</span><b>{r.status==='cancelled'?'취소':'−'+number(r.cost)+'개'}</b></div>)}

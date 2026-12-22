@@ -206,3 +206,21 @@ test('verification expires and a rapid resend cannot dispatch another message', 
   assert.ok((await c.post('verify', { ...link, code })).status >= 400);
   assert.equal((await currentSession(c.token())).phoneLinked, false);
 });
+
+test('one session lookup tracks owner, guest and removal without switching account identity', async () => {
+  const owner = client(), guest = client();
+  await owner.ok('signup', user);
+  await guest.ok('signup', { ...user, username: 'Guest_18' });
+  const a = await currentSession(owner.token()), b = await currentSession(guest.token());
+  assert.equal(a.familyOwner, a.id);
+  assert.equal(b.familyScope, b.id);
+  await query("INSERT INTO moajip.family_states (user_id,state_json,version) VALUES ($1,'{}',1)", [a.id]);
+  const [{id}] = await query(`INSERT INTO moajip.family_invitations (id,owner,guest,digest,expires,label,slot)
+    VALUES (gen_random_uuid(),$1,$2,'local-test',now(),'guest',1) RETURNING id`, [a.id,b.id]);
+  const joined = await currentSession(guest.token());
+  assert.equal(joined.id, b.id);
+  assert.equal(joined.familyOwner, a.id);
+  assert.equal(joined.familyScope, b.id + ':' + id);
+  await query('DELETE FROM moajip.family_invitations WHERE id=$1', [id]);
+  assert.deepEqual(await currentSession(guest.token()), b);
+});
