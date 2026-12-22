@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -19,6 +20,8 @@ const SIGN_OUT_PATH = "/signout-with-chatgpt";
 const CALLBACK_PATH = "/callback";
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
+  // Only Sites authenticates these headers. Never trust client-supplied IDs on Next.js.
+  if (!env.DB) return null;
   const requestHeaders = await headers();
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
@@ -94,7 +97,6 @@ function safeDecodeURIComponent(value: string): string | null {
 export async function getFamilyUser() {
   const user=await getChatGPTUser();
   if(!user)return null;
-  const {env}=await import('cloudflare:workers');
   const link=await env.DB?.prepare('SELECT id,owner FROM family_invitations WHERE guest=?')
     .bind(user.userId).first<{id:string;owner:string}>();
   return {...user,userId:link?.owner??user.userId,scope:link?.id??''};

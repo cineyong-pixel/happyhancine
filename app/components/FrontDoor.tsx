@@ -6,7 +6,7 @@ import { Check, CheckCheck, Clock3, Heart, House, LampCeiling, Lightbulb, LockKe
 import type { FamilyState } from '@/lib/types';
 import { PRESET_POSTCARDS, type PorchLight, type Postcard, type PrivatePorchResponse, type PublicPorchResponse } from '@/lib/porch';
 
-type Props = { state: FamilyState; activeMemberId: string; isDemo: boolean; authorized: boolean; onStartFamily: () => void; notify: (text: string) => void };
+type Props = { previewOnly: boolean; state: FamilyState; activeMemberId: string; isDemo: boolean; authorized: boolean; onStartFamily: () => void; notify: (text: string) => void };
 type Tab = 'mine' | 'neighbors' | 'mail';
 type Sheet = { kind: 'on' } | { kind: 'off'; light: PorchLight } | { kind: 'send'; lightId: string } | { kind: 'read'; card: Postcard } | null;
 const SIGN_IN = '/signin-with-chatgpt?return_to=%2F%3Fview%3Dporch';
@@ -67,7 +67,7 @@ function samplePrivate(targetId: string): PrivatePorchResponse {
   return { lights: [{ id: 'sample-house-light', targetId, createdAt, expiresAt: new Date(now + 1000 * 60 * 60 * 23).toISOString(), closedAt: null, status: 'on' }], cards: ['held-on', 'good-news', 'take-a-breath'].map((messageId, index) => ({ id: `sample-card-${index}`, lightId: 'sample-house-light', targetId, messageId, createdAt: new Date(now - 1000 * 60 * (20 - index * 5)).toISOString(), seenAt: index === 2 ? createdAt : null })), unreadCount: 2, serverTime: new Date(now).toISOString() };
 }
 
-export default function FrontDoor({ state, activeMemberId, isDemo, authorized, onStartFamily, notify }: Props) {
+export default function FrontDoor({ previewOnly, state, activeMemberId, isDemo, authorized, onStartFamily, notify }: Props) {
   const [tab, setTab] = useState<Tab>('mine');
   const [publicData, setPublicData] = useState<PublicPorchResponse | null>(null);
   const [privateData, setPrivateData] = useState<PrivatePorchResponse | null>(null);
@@ -223,7 +223,7 @@ export default function FrontDoor({ state, activeMemberId, isDemo, authorized, o
   const gate = <div className="pd-private-gate"><span className="pd-gate-icon"><LockKeyhole size={27}/></span><div><h3>{authorized && !authLost ? '우리 가족의 현관을 만들어 주세요.' : '우리집 엽서는 로그인 후 볼 수 있어요.'}</h3><p>{authorized && !authLost ? '예시 가족을 실제 우리 가족으로 시작하면 응원등과 엽서가 저장돼요.' : '받는 가족과 도착한 엽서는 집 안에 보관해요.'}</p></div>{greetingAction()}</div>;
 
   return <section className="pd-page">
-    {sample && <div className="mj-sample"><span>체험 중 · 실제 이웃에게 전송되지 않아요</span><button onClick={stopSample}>실제 현관</button></div>}
+    {sample && <div className="mj-sample"><span>체험 중 · 실제 이웃에게 전송되지 않아요</span>{!previewOnly&&<button onClick={stopSample}>실제 현관</button>}</div>}
     {tab!=='mine'&&<button className="mj-porch-back" onClick={()=>chooseTab('mine')}>‹ 우리집 응원등으로</button>}
     {tab==='mine' && <section>
       <div className="mj-entrance">
