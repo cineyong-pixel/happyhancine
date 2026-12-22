@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { opaqueIdSchema, porchDb, PorchError, porchFailure, porchJson, porchOwner, privateCard, privateLight, readPorchJson, requirePorchOrigin, type CardRow, type LightRow } from '@/lib/porch-server';
+import { opaqueIdSchema, porchDb, postgresPorch, PorchError, porchFailure, porchJson, porchOwner, privateCard, privateLight, readPorchJson, requirePorchOrigin, type CardRow, type LightRow } from '@/lib/porch-server';
 import type { PrivatePorchResponse } from '@/lib/porch';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const owner = await porchOwner();
+    if (postgresPorch()) return await (await import('@/lib/porch-pg')).readPorch(owner);
     const db = porchDb();
     const now = new Date().toISOString();
     const rows = await db.batch([
@@ -27,6 +28,7 @@ export async function PATCH(request: Request) {
     const parsed = z.object({ ids: z.array(opaqueIdSchema).max(500) }).strict().safeParse(await readPorchJson(request));
     if (!parsed.success) throw new PorchError('확인할 카드를 다시 골라 주세요.', 400, 'INVALID_REQUEST');
     const ids = [...new Set(parsed.data.ids)];
+    if (postgresPorch()) return await (await import('@/lib/porch-pg')).markSeen(request, owner, ids);
     if (!ids.length) return porchJson({ ok: true });
     const db = porchDb();
     const now = new Date().toISOString();

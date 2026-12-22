@@ -16,7 +16,7 @@ export async function resolveFamily(userId: string): Promise<Family> {
 
 // Only the server-resolved scope is used here. Recheck membership in the state
 // query and hold a shared lock so removal cannot race an authorized write.
-function permission({ userId, scope }: Family) {
+export function permission({ userId, scope }: Family) {
   if (scope === userId) {
     return {
       sql: 'SELECT $1::uuid AS owner WHERE NOT EXISTS (SELECT 1 FROM moajip.family_invitations WHERE guest = $1)',

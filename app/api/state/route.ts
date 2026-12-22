@@ -42,7 +42,10 @@ export async function PUT(request: Request) {
       : await saveSitesFamily(env.DB, user.userId, JSON.stringify(state), version);
     if (!saved) return json({ error: '다른 창에서 가족 기록이 바뀌었어요. 새로고침 후 다시 시도해 주세요.', code: 'VERSION_CONFLICT' }, 409);
     return json({ version: version + 1 });
-  } catch {
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'P1001') {
+      return json({ error: '사진이나 녹음을 확인하지 못했어요. 다시 올려 주세요.', code: 'INVALID_MEDIA' }, 400);
+    }
     return json({ error: '저장하지 못했어요. 입력 내용은 그대로 두고 다시 시도해 주세요.' }, 500);
   }
 }

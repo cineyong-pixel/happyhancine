@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DAILY_SEND_LIMIT, koreaDayBounds, opaqueIdSchema, optionalPorchOwner, porchDb, PorchError, porchFailure, porchJson, presetIds, readPorchJson, remainingForVisitor, requirePorchOrigin, visitorSession } from '@/lib/porch-server';
+import { DAILY_SEND_LIMIT, koreaDayBounds, opaqueIdSchema, optionalPorchOwner, porchDb, postgresPorch, PorchError, porchFailure, porchJson, presetIds, readPorchJson, remainingForVisitor, requirePorchOrigin, visitorSession } from '@/lib/porch-server';
 
 export const dynamic = 'force-dynamic';
 const payloadSchema = z.object({ lightId: opaqueIdSchema, messageId: z.string().min(1).max(40) }).strict();
@@ -11,6 +11,7 @@ export async function POST(request: Request) {
     if (!parsed.success || !presetIds.has(parsed.data.messageId)) {
       throw new PorchError('준비된 여섯 장의 카드 중 하나를 골라 주세요.', 400, 'PRESET_REQUIRED');
     }
+    if (postgresPorch()) return await (await import('@/lib/porch-pg')).sendPostcard(request, await optionalPorchOwner(), parsed.data);
     const db = porchDb();
     const now = new Date();
     const stamp = now.toISOString();

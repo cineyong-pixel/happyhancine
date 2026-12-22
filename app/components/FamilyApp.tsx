@@ -185,9 +185,9 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  {tab==='family'&&(familyTab==='home'?<FamilyDirectory state={state} active={active} onSelect={id=>{switched(id);navigate('today')}} onQuick={()=>setSheet({type:'quick'})} onNavigate={navigate} onInstall={()=>setSheet({type:'install'})}/>:<>
  {familyTab==='settings'&&account&&<button className="mj-connect" onClick={openAccount}><Users size={20}/>{account.username?'내 계정 · '+account.username:'로그인 · 회원가입'}</button>}
  {familyTab==='settings'&&!previewOnly&&<><FamilyLink authorized={authorized} isDemo={isDemo}/>{isDemo&&<button className="mj-do" onClick={()=>setSheet({type:'start'})}>우리 가족 시작하기</button>}</>}
- <Family key={familyTab} embedded onBack={()=>navigate('family')} initialTab={familyTab} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>
+ <Family key={familyTab} familyScope={scope.current} supabase={!!account} onSync={()=>load()} embedded onBack={()=>navigate('family')} initialTab={familyTab} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>
  </>)}
- {tab==='porch'&&<FrontDoor previewOnly={!!account||previewOnly} state={state} activeMemberId={active} isDemo={!!account||isDemo} authorized={authorized} onStartFamily={()=>setSheet({type:'start'})} notify={notify}/>}
+ {tab==='porch'&&<FrontDoor familyScope={account?.id?scope.current:undefined} previewOnly={previewOnly} state={state} activeMemberId={active} isDemo={isDemo} authorized={authorized} onStartFamily={()=>setSheet({type:'start'})} notify={notify}/>}
  </main>
  <div className="mj-dock">{nav}</div>
  {selectedTask&&<PromiseDetail state={state} task={selectedTask} today={today} saving={saving} onClose={()=>setDetailId('')} onToggle={toggle} onEdit={openTask} onDelete={removeTask} onMessage={()=>navigate('family','heart')}/>}

@@ -1,10 +1,11 @@
-import { optionalPorchOwner, porchDb, porchFailure, porchJson, remainingForVisitor, visitorSession } from '@/lib/porch-server';
+import { optionalPorchOwner, porchDb, postgresPorch, porchFailure, porchJson, remainingForVisitor, visitorSession } from '@/lib/porch-server';
 import type { PublicPorchResponse } from '@/lib/porch';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
+    if (postgresPorch()) return await (await import('@/lib/porch-pg')).publicPorch(request, await optionalPorchOwner());
     const db = porchDb();
     const now = new Date();
     const owner = await optionalPorchOwner();

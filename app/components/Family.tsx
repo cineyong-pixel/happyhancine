@@ -6,6 +6,7 @@ import type { FamilyState, Member, Message, Wish } from '../../lib/types';
 import { koreaDate, uid } from '../../lib/data';
 import { PanelModal, type SecondaryProps } from './Wallet';
 import Story from './Story';
+import type { StoryConnection } from '../../lib/story-upload';
 import { Avatar } from './Common';
 import WishEditor from './WishEditor';
 import { wishDate } from '../../lib/wishes';
@@ -14,8 +15,8 @@ const avatarKeys = ['bear', 'rabbit', 'cat', 'chick', 'fox', 'dog', 'koala', 'pa
 const moods = ['좋아요', '신나요', '평온해요', '조금 지쳐요', '응원이 필요해요'];
 const stamp = (value: string) => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' }).format(d); };
 
-export type FamilyProps = SecondaryProps & { embedded?: boolean; onBack?: () => void; initialTab?: 'heart' | 'wishes' | 'album' | 'settings' };
-export default function Family({ state, activeMemberId, onChange, notify, isDemo, onBack, embedded = false, initialTab = 'heart' }: FamilyProps) {
+export type FamilyProps = SecondaryProps & StoryConnection & { supabase?: boolean; embedded?: boolean; onBack?: () => void; initialTab?: 'heart' | 'wishes' | 'album' | 'settings' };
+export default function Family({ state, activeMemberId, onChange, notify, isDemo, onBack, familyScope, onSync, supabase, embedded = false, initialTab = 'heart' }: FamilyProps) {
   const [tab, setTab] = useState<'heart' | 'wishes' | 'album' | 'settings'>(initialTab);
   useEffect(() => { setTab(initialTab); }, [initialTab]);
   const stateRef = useRef(state), busyRef = useRef(false); stateRef.current = state;
@@ -109,7 +110,7 @@ export default function Family({ state, activeMemberId, onChange, notify, isDemo
       })}</div>}
       {error && <p className="ws-editor-error" role="alert">{error}</p>}
     </section>}
-    {tab === 'album' && <Story state={state} activeMemberId={currentId} onChange={onChange} isDemo={isDemo} notify={notify} onBack={onBack ?? (() => setTab('heart'))}/> }
+    {tab === 'album' && <Story key={familyScope} familyScope={familyScope} onSync={onSync} supabase={supabase} state={state} activeMemberId={currentId} onChange={onChange} isDemo={isDemo} notify={notify} onBack={onBack ?? (() => setTab('heart'))}/> }
     {tab === 'settings' && <>
       <div className="sx-family-card"><img className="sx-family-logo" src="/brand/symbol.svg" alt="모아집 로고"/><span className="sx-eyebrow">우리 가족이 모이는 곳</span><h2>{state.family.name}</h2><p>{state.family.motto || '작은 약속이 모여, 다정한 우리집.'}</p><div className="sx-family-faces">{state.members.map(m => <span key={m.id}><Avatar member={m} size={45}/><strong>{m.name}</strong></span>)}</div><span className="sx-family-card-footer">서로를 아끼는 마음이 우리 가족의 이름이에요.</span></div>
       <div className="sx-card"><div className="sx-section-heading"><h2>우리집 이름과 한마디</h2><House size={20}/></div><form className="sx-form" onSubmit={async e => { e.preventDefault(); if (!familyName.trim()) return; await commit({ ...state, family: { name: familyName.trim(), motto: motto.trim() } }, '우리집 소개를 저장했어요.'); }}><div className="sx-form-pair"><label>우리집 이름<input required value={familyName} maxLength={40} onChange={e => setFamilyName(e.target.value)} placeholder="예: 다정한 우리집"/></label><label>우리 가족 한마디<input value={motto} maxLength={120} onChange={e => setMotto(e.target.value)} placeholder="예: 오늘도 서로에게 다정하게"/></label></div><div className="sx-form-footer"><button type="submit" className="sx-button sx-secondary" disabled={busy}>{busy ? '저장 중…' : '우리집 소개 저장'}</button></div></form></div>

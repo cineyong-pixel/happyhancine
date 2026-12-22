@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { getFamilyUser } from '@/app/chatgpt-auth';
 import { z } from 'zod';
-import { boundedBody, privateHeaders } from './api-utils';
+import { boundedBody, checkOrigin, privateHeaders } from './api-utils';
 import { koreaDate } from './data';
 import { PRESET_POSTCARDS, type PorchLight, type Postcard } from './porch';
 
@@ -24,6 +24,7 @@ export function porchFailure(error: unknown): Response {
   if (error instanceof PorchError) return porchJson({ error: error.message, ...(error.code ? { code: error.code } : {}) }, error.status);
   return porchJson({ error: '현관을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.', code: 'PORCH_UNAVAILABLE' }, 503);
 }
+export function postgresPorch() { return !env.DB; }
 export function porchDb(): D1Database {
   if (!env.DB) throw new PorchError('현관을 준비하고 있어요. 잠시 후 다시 만나요.', 503, 'PORCH_UNAVAILABLE');
   return env.DB;
@@ -39,7 +40,7 @@ export async function optionalPorchOwner() { return getFamilyUser(); }
 export function requirePorchOrigin(request: Request, postcard = false): void {
   const origin = request.headers.get('origin');
   const site = request.headers.get('sec-fetch-site');
-  if (!origin || origin !== new URL(request.url).origin || (site && site !== 'same-origin')) {
+  if (!origin || !checkOrigin(request) || (site && site !== 'same-origin')) {
     throw new PorchError('모아집 현관에서 다시 시도해 주세요.', 403, 'SAME_ORIGIN_REQUIRED');
   }
   if (postcard && request.headers.get('x-moajip-intent') !== 'postcard') {
@@ -60,7 +61,7 @@ export async function hashPorchSecret(secret: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
-function secretFromCookie(request: Request): string | null {
+export function secretFromCookie(request: Request): string | null {
   const cookies = request.headers.get('cookie') ?? '';
   const entries = cookies.split(';').map(part => part.trim()).filter(part => part.startsWith(`${PORCH_COOKIE}=`));
   // Reject duplicate capability cookies instead of choosing an ambiguous value.
@@ -77,10 +78,14 @@ export async function visitorSession(db: D1Database, request: Request, issue = f
     if (exists) return { hash };
   }
   if (!issue) throw new PorchError('현관을 새로 열고 다시 카드를 보내 주세요.', 403, 'VISITOR_SESSION_REQUIRED');
+  const { hash, cookie } = await newVisitor();
+  await db.prepare('INSERT INTO porch_visitors (token_hash, created_at, expires_at) VALUES (?, ?, ?)').bind(hash, nowText, new Date(now.getTime() + DAY_MS).toISOString()).run();
+  return { hash, cookie };
+}
+export async function newVisitor() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const nextSecret = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
   const hash = await hashPorchSecret(nextSecret);
-  await db.prepare('INSERT INTO porch_visitors (token_hash, created_at, expires_at) VALUES (?, ?, ?)').bind(hash, nowText, new Date(now.getTime() + DAY_MS).toISOString()).run();
   return { hash, cookie: `${PORCH_COOKIE}=${nextSecret}; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Strict` };
 }
 export function koreaDayBounds(now = new Date()): { start: string; end: string } {

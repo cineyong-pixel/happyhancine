@@ -6,7 +6,7 @@ import { Check, CheckCheck, Clock3, Heart, House, LampCeiling, Lightbulb, LockKe
 import type { FamilyState } from '@/lib/types';
 import { PRESET_POSTCARDS, type PorchLight, type Postcard, type PrivatePorchResponse, type PublicPorchResponse } from '@/lib/porch';
 
-type Props = { previewOnly: boolean; state: FamilyState; activeMemberId: string; isDemo: boolean; authorized: boolean; onStartFamily: () => void; notify: (text: string) => void };
+type Props = { familyScope?: string; previewOnly: boolean; state: FamilyState; activeMemberId: string; isDemo: boolean; authorized: boolean; onStartFamily: () => void; notify: (text: string) => void };
 type Tab = 'mine' | 'neighbors' | 'mail';
 type Sheet = { kind: 'on' } | { kind: 'off'; light: PorchLight } | { kind: 'send'; lightId: string } | { kind: 'read'; card: Postcard } | null;
 const SIGN_IN = '/signin-with-chatgpt?return_to=%2F%3Fview%3Dporch';
@@ -67,7 +67,7 @@ function samplePrivate(targetId: string): PrivatePorchResponse {
   return { lights: [{ id: 'sample-house-light', targetId, createdAt, expiresAt: new Date(now + 1000 * 60 * 60 * 23).toISOString(), closedAt: null, status: 'on' }], cards: ['held-on', 'good-news', 'take-a-breath'].map((messageId, index) => ({ id: `sample-card-${index}`, lightId: 'sample-house-light', targetId, messageId, createdAt: new Date(now - 1000 * 60 * (20 - index * 5)).toISOString(), seenAt: index === 2 ? createdAt : null })), unreadCount: 2, serverTime: new Date(now).toISOString() };
 }
 
-export default function FrontDoor({ previewOnly, state, activeMemberId, isDemo, authorized, onStartFamily, notify }: Props) {
+export default function FrontDoor({ familyScope, previewOnly, state, activeMemberId, isDemo, authorized, onStartFamily, notify }: Props) {
   const [tab, setTab] = useState<Tab>('mine');
   const [publicData, setPublicData] = useState<PublicPorchResponse | null>(null);
   const [privateData, setPrivateData] = useState<PrivatePorchResponse | null>(null);
@@ -85,6 +85,7 @@ export default function FrontDoor({ previewOnly, state, activeMemberId, isDemo, 
   const [busy, setBusy] = useState(false), [actionError, setActionError] = useState('');
   const [now, setNow] = useState(Date.now()), [serverOffset, setServerOffset] = useState(0);
   const privateSeq = useRef(0), publicSeq = useRef(0), busyRef = useRef(false), mounted = useRef(true);
+  const scopeHeaders: Record<string, string> = familyScope ? { 'x-moa-family': familyScope } : {};
   const canUsePrivate = authorized && !isDemo;
   const privateAllowed = useRef(canUsePrivate); privateAllowed.current = canUsePrivate;
   const currentPrivate = sample ? sampleHouse : canUsePrivate && !authLost ? privateData : null;
@@ -179,7 +180,7 @@ export default function FrontDoor({ previewOnly, state, activeMemberId, isDemo, 
     }
     busyRef.current = true; setBusy(true); setActionError(''); privateSeq.current++;
     try {
-      await porchRequest<{ ok: true; light?: PorchLight }>('/api/porch/light', { method: 'POST', body: JSON.stringify(action === 'on' ? { action, targetId } : { action, lightId: light?.id }) });
+      await porchRequest<{ ok: true; light?: PorchLight }>('/api/porch/light', { method: 'POST', headers: scopeHeaders, body: JSON.stringify(action === 'on' ? { action, targetId } : { action, lightId: light?.id }) });
       await loadPrivate(true);
       if (!mounted.current) return;
       setSheet(null); notify(action === 'on' ? '응원등을 켰어요. 24시간 동안 따뜻한 엽서를 받을 수 있어요.' : '응원등을 껐어요. 도착한 엽서는 우리집에 남아 있어요.');
@@ -194,7 +195,7 @@ export default function FrontDoor({ previewOnly, state, activeMemberId, isDemo, 
     }
     busyRef.current = true; setBusy(true); setActionError(''); publicSeq.current++;
     try {
-      const result = await porchRequest<{ ok: true; remainingToday: number }>('/api/porch/send', { method: 'POST', headers: { 'X-Moajip-Intent': 'postcard' }, body: JSON.stringify({ lightId, messageId: selectedMessageId }) });
+      const result = await porchRequest<{ ok: true; remainingToday: number }>('/api/porch/send', { method: 'POST', headers: { ...scopeHeaders, 'X-Moajip-Intent': 'postcard' }, body: JSON.stringify({ lightId, messageId: selectedMessageId }) });
       if (!mounted.current) return;
       setPublicData(previous => ({ ...(previous ?? EMPTY_PUBLIC), sentLightIds: [...new Set([...(previous?.sentLightIds ?? []), lightId])], remainingToday: result.remainingToday }));
       setSheet(null); notify('현관에 응원 엽서를 놓았어요. 따뜻한 마음을 나눠 주셔서 고마워요.');
@@ -210,7 +211,7 @@ export default function FrontDoor({ previewOnly, state, activeMemberId, isDemo, 
     if (sample) { setSampleHouse(previous => previous ? { ...previous, cards: previous.cards.map(item => item.id === card.id ? { ...item, seenAt: new Date().toISOString() } : item), unreadCount: Math.max(0, previous.unreadCount - 1) } : previous); return; }
     busyRef.current = true; setBusy(true); setActionError(''); privateSeq.current++;
     try {
-      await porchRequest<{ ok: true }>('/api/porch/private', { method: 'PATCH', body: JSON.stringify({ ids: [card.id] }) });
+      await porchRequest<{ ok: true }>('/api/porch/private', { method: 'PATCH', headers: scopeHeaders, body: JSON.stringify({ ids: [card.id] }) });
       if (!mounted.current) return;
       setPrivateData(previous => previous ? { ...previous, cards: previous.cards.map(item => item.id === card.id ? { ...item, seenAt: new Date().toISOString() } : item), unreadCount: Math.max(0, previous.unreadCount - 1) } : previous);
     } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : '읽음 표시를 저장하지 못했어요.'); if (error instanceof PorchError && [401, 403].includes(error.status)) setAuthLost(true); }
@@ -219,7 +220,7 @@ export default function FrontDoor({ previewOnly, state, activeMemberId, isDemo, 
   function readCard(card: Postcard) { setActionError(''); setSheet({ kind: 'read', card }); void markRead(card); }
 
   const hasPrivateAccess = sample || (canUsePrivate && !authLost);
-  const greetingAction = (label = '응원등 켜기') => sample || hasPrivateAccess ? <button type="button" className="pd-button pd-primary" onClick={openLight} disabled={busy}><Lightbulb size={20}/>{label}</button> : authorized && !authLost ? <button type="button" className="pd-button pd-primary" onClick={onStartFamily}><House size={20}/>우리 가족 시작하기</button> : <a className="pd-button pd-primary" href={SIGN_IN} target="_top"><Lightbulb size={20}/>로그인하고 응원등 켜기</a>;
+  const greetingAction = (label = '응원등 켜기') => sample || hasPrivateAccess ? <button type="button" className="pd-button pd-primary" onClick={openLight} disabled={busy}><Lightbulb size={20}/>{label}</button> : authorized && !authLost ? <button type="button" className="pd-button pd-primary" onClick={onStartFamily}><House size={20}/>우리 가족 시작하기</button> : <a className="pd-button pd-primary" href={familyScope ? '/' : SIGN_IN} target="_top"><Lightbulb size={20}/>로그인하고 응원등 켜기</a>;
   const gate = <div className="pd-private-gate"><span className="pd-gate-icon"><LockKeyhole size={27}/></span><div><h3>{authorized && !authLost ? '우리 가족의 현관을 만들어 주세요.' : '우리집 엽서는 로그인 후 볼 수 있어요.'}</h3><p>{authorized && !authLost ? '예시 가족을 실제 우리 가족으로 시작하면 응원등과 엽서가 저장돼요.' : '받는 가족과 도착한 엽서는 집 안에 보관해요.'}</p></div>{greetingAction()}</div>;
 
   return <section className="pd-page">

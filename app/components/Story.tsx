@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AudioLines, Brush, Camera, Check, ChevronLeft, ChevronRight, Disc3, Ellipsis, ImagePlus, LockKeyhole, MessageCircleHeart, Music2, Pause, Pencil, Play, Printer, SmilePlus, Trash2, X } from 'lucide-react';
+import { ArrowUp, AudioLines, Brush, Camera, Check, ChevronLeft, ChevronRight, Disc3, Download, Ellipsis, ImagePlus, LockKeyhole, MessageCircleHeart, Music2, Pause, Pencil, Play, Printer, SmilePlus, Trash2, X } from 'lucide-react';
 import type { Member, Photo } from '../../lib/types';
 import type { PhotoStory, StoryData, StoryNote, StoryReaction } from '../../lib/story-schema';
 import { koreaDate, uid } from '../../lib/data';
+import { deleteUpload, directPhotoLimit, hasVoice, preparePhoto, saveUpload, type StoryConnection, type Upload } from '../../lib/story-upload';
 import { Avatar } from './Common';
 import { PanelModal, type SecondaryProps } from './Wallet';
 import { Voice, Pen, Handwriting, removeVoice, soundUrl } from './StoryExtras';
@@ -25,7 +26,10 @@ const demoPhotos=(today:string,members:Member[])=>sampleLabels.map((caption,inde
   return {caption,date:koreaDate(date),id:'example-'+index,memberId:index===6?(members.find(m=>m.role==='child')?.id||'all'):'all',url:index===6?'/art/bike.webp':'/art/sample-'+(index+1)+'.webp'};
 });
 
-function Notes({members,notes,selected,onChange,busy,isDemo,guest=false}:{isDemo:boolean;members:Member[];notes:StoryNote[];selected:string;onChange:(notes:StoryNote[])=>Promise<boolean>;busy:boolean;guest?:boolean}){
+function Notes({members,notes,selected,onChange,busy,isDemo,guest=false,connection}:{
+  isDemo:boolean;members:Member[];notes:StoryNote[];selected:string;connection:StoryConnection;
+  onChange:(notes:StoryNote[],removed?:StoryNote)=>Promise<boolean>;busy:boolean;guest?:boolean;
+}){
   const [from,setFrom]=useState(selected);
   const [text,setText]=useState('');
   const [remove,setRemove]=useState('');
@@ -35,10 +39,12 @@ function Notes({members,notes,selected,onChange,busy,isDemo,guest=false}:{isDemo
     {!notes.length && <p className="st-hint">{guest?'우리 가족에게 다정한 쪽지를 남겨 보세요.':'첫 한마디를 남겨 보세요.'}</p>}
     {notes.map(n=>{
       const member=members.find(m=>m.id===n.memberId);
+      const audio=n.voiceId?soundUrl(n.voiceId,isDemo):undefined;
       return <div className="st-comment" key={n.id}>
         <Avatar member={member} size={39}/><strong>{member?.name??'가족'}</strong>
-        <div>{n.voiceId?<audio aria-label={(member?.name||'가족')+'의 목소리'} controls preload="none" src={soundUrl(n.voiceId,isDemo)}/>:n.text}</div>
-        {current?.id===n.memberId && (remove===n.id?<button disabled={busy} className="st-delete" onClick={async()=>{if(await onChange(notes.filter(v=>v.id!==n.id))&&n.voiceId)await removeVoice(n.voiceId,isDemo)}}>삭제 확인</button>:<button aria-label="내 글 삭제" className="st-subtle" onClick={()=>setRemove(n.id)}><X size={15}/></button>)}
+        <div>{audio?<audio aria-label={(member?.name||'가족')+'의 목소리'} controls preload="none" src={audio}/>:n.text}</div>
+        {audio&&<a className="st-subtle" aria-label={(member?.name||'가족')+'의 음성 내려받기'} href={audio} download><Download size={17}/></a>}
+        {current?.id===n.memberId && (remove===n.id?<button disabled={busy} className="st-delete" onClick={()=>void onChange(notes.filter(v=>v.id!==n.id),n)}>삭제 확인</button>:<button aria-label="내 글 삭제" className="st-subtle" onClick={()=>setRemove(n.id)}><X size={15}/></button>)}
       </div>
     })}
     <form className="st-reply" onSubmit={async e=>{
@@ -47,7 +53,7 @@ function Notes({members,notes,selected,onChange,busy,isDemo,guest=false}:{isDemo
     }}>
       <label title="보내는 가족 바꾸기"><Avatar member={current} size={34}/><select value={current.id} aria-label="한마디 남길 가족" onChange={e=>{setFrom(e.target.value);setRemove('')}}>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
       <input aria-label="한마디 남기기" maxLength={400} placeholder={current.name+'의 한마디 남기기'} value={text} onChange={e=>setText(e.target.value)}/>
-      <Voice disabled={busy||notes.length>=400} demo={isDemo} onSend={voiceId=>onChange([...notes,{id:uid(),memberId:current.id,text:'목소리로 한마디',voiceId}])}/>
+      <Voice connection={connection} disabled={busy||notes.length>=400} demo={isDemo} onSend={voiceId=>onChange([...notes,{id:uid(),memberId:current.id,text:'목소리로 한마디',voiceId}])}/>
       <button aria-label="한마디 보내기"  disabled={!text.trim()||busy||notes.length>=400}><ArrowUp/></button>
     </form>
     {notes.length>=400 && <p className="st-hint">한마디가 400개 모였어요. 이전 글을 정리하고 남겨 주세요.</p>}
@@ -73,7 +79,8 @@ function MiniRoom({state,cover,wall,theme,onOpen,playing}:{state:SecondaryProps[
   </div>;
 }
 
-export default function Story({state,activeMemberId,onChange,notify,isDemo,onBack}:SecondaryProps & {onBack:()=>void}){
+export default function Story({state,activeMemberId,onChange,notify,isDemo,onBack,familyScope,onSync,supabase}:SecondaryProps & StoryConnection & {onBack:()=>void;supabase?:boolean}){
+  const connection={familyScope,onSync};
   const today=koreaDate(), members=state.members, current=members.find(m=>m.id===activeMemberId)??members[0];
   const story:StoryData=state.story??{};
   const isSample=isDemo&&!story.demoSeeded;
@@ -100,6 +107,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
   const [sticker,setSticker]=useState<Sticker>('🧡');
   const [confirm,setConfirm]=useState(false);
   const uploading=useRef(false);
+  const pending=useRef<Upload|null>(null);
   const [file,setFile]=useState<File|null>(null);
   const [preview,setPreview]=useState('');
   const [busy,setBusy]=useState(false);
@@ -136,7 +144,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
     setId(id);setOrigin(from);go('photo');
   }
   function compose(existing?:Photo,fromLink=''){
-    setEdit(!!existing); setFile(null);setDate(existing?.date||today);
+    pending.current=null;setEdit(!!existing); setFile(null);setDate(existing?.date||today);
     setPin(existing?existing.id===cover?.id:true);setCaption(existing?.caption??'');
     setSticker((existing?annotation(existing)?.sticker:undefined)??'🧡');
     setLink(existing?annotation(existing)?.link??'':'');setActivityFilter('');
@@ -171,7 +179,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
       return await onChange({...state,photos:items,story:{...story,...(isSample?{demoSeeded:true,photos:details,cover:cover?.id}:{}),...changes}});
     }catch{
       notify('저장하지 못했어요. 다시 시도해 주세요.');return false;
-    }finally{setBusy(false);saving.current=false;}
+    }finally{if(!uploading.current)setBusy(false);saving.current=false;}
   }
   function patch(item:PhotoStory){
     return [...details.filter(v=>v.id!==item.id),item];
@@ -181,7 +189,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
     e.currentTarget.value='';
     if(!['image/jpeg','image/png','image/webp'].includes(f.type)){setError('JPG, PNG, WebP 사진을 골라 주세요.');return;}
     if(!f.size||f.size>5*1024*1024){setError('사진 한 장의 크기는 5MB까지 가능해요.');return;}
-    setFile(f);setError('');
+    pending.current=null;setFile(f);setError('');
   }
   async function submit(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -191,52 +199,58 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
     if(edit&&!photo){setError('사진이 삭제되었어요. 앨범으로 돌아가 주세요.');return;}
     if(!date){setError('날짜를 선택해 주세요.');return;}
     setError('');setBusy(true);uploading.current=true;
-    let photoId=edit&&photo?photo.id:uid();
-    let url=edit&&photo?photo.url:'';
     try{
-      if(file&&!edit){
-        if(isDemo){
-          url=await new Promise<string>((resolve,reject)=>{
-            const reader=new FileReader();
-            reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);
-          });
-        }else{
-          const form=new FormData();form.append('file',file);
-          const response=await fetch('/api/photos',{method:'POST',body:form});
-          const result=await response.json() as {id?:string;url?:string;error?:string};
-          if(!response.ok||!result.id||!result.url)throw Error(result.error??'업로드에 실패했어요. 잠시 후 다시 시도해 주세요.');
-          photoId=result.id;url=result.url;
-        }
+      const attach=async({id:photoId,url}:Upload)=>{
+        const p:Photo={id:photoId,url,date,caption:caption.trim(),memberId:edit&&photo?photo.memberId:current.id};
+        const item:PhotoStory={...(edit?meta:{}),id:photoId,members:people,link:link||undefined,sticker};
+        const changes={photos:patch(item),cover:pin?photoId:cover?.id===photoId?undefined:cover?.id};
+        return save(changes,edit?photos.map(pp=>pp.id===photoId?p:pp):[p,...photos]);
+      };
+      let saved:Upload|null=null;
+      if(edit&&photo){
+        if(await attach(photo))saved=photo;
+      }else if(file&&isDemo){
+        const url=await new Promise<string>((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);
+        });
+        const sample={id:uid(),url};
+        if(await attach(sample))saved=sample;
+      }else if(file){
+        saved=await saveUpload('photos',await preparePhoto(file,supabase),pending,connection,attach);
       }
-      const p:Photo={id:photoId,url,date,caption:caption.trim(),memberId:edit&&photo?photo.memberId:current.id};
-      const item:PhotoStory={...(edit?meta:{}),id:photoId,members:people,...(link?{link}:{link:undefined}),sticker};
-      const changes={photos:patch(item),cover:pin?photoId:cover?.id===photoId?undefined:cover?.id};
-      const ok=await save(changes,edit?photos.map(pp=>pp.id===photoId?p:pp):[p,...photos]);
-      if(ok){
-        setFile(null);show(photoId,origin);notify(isDemo?'예시 앨범에 담았어요. 새로고침하면 사라져요.':pin?'우리집 거실에 새 액자를 걸었어요.':'이야기를 앨범에 담았어요.');
-      }else{
-        if(!isDemo&&!edit){
-          // A write may have succeeded even when the acknowledgement was lost.
-          const result=await fetch('/api/state',{cache:'no-store'}).then(r=>r.ok?r.json() as Promise<{state?:{photos:Photo[]}}>:null).catch(()=>null);
-          if(result?.state?.photos && !result.state.photos.some((p:Photo)=>p.id===photoId))await fetch('/api/photos/'+encodeURIComponent(photoId),{method:'DELETE'}).catch(()=>{});
-        }
-        setError('이야기를 저장하지 못했어요. 사진과 연결 상태를 확인하고 다시 눌러 주세요.');
-      }
-    }catch(err){setError(err instanceof Error?err.message:'사진을 올리지 못했어요.');}
-    finally{uploading.current=false;setBusy(false)}
+      if(saved){
+        setFile(null);show(saved.id,origin);
+        notify(isDemo?'예시 앨범에 담았어요. 새로고침하면 사라져요.':edit?'이야기를 수정했어요.':pin?'우리집 거실에 새 액자를 걸었어요.':'이야기를 앨범에 담았어요.');
+      }else setError('이야기를 저장하지 못했어요. 사진과 연결 상태를 확인하고 다시 눌러 주세요.');
+    }catch(err){
+      setError(err instanceof Error&&!(err instanceof TypeError)&&err.message||'연결 상태를 확인하고 다시 시도해 주세요.');
+    }finally{uploading.current=false;setBusy(false)}
+  }
+  async function saveNotes(changes:StoryData,removed?:StoryNote){
+    if(!await save(changes))return false;
+    if((!supabase||isDemo)&&removed?.voiceId&&!hasVoice({...story,...changes},removed.voiceId)&&!await removeVoice(removed.voiceId,isDemo,familyScope)){
+      notify('한마디를 지웠지만 녹음 파일 삭제는 확인하지 못했어요.');
+    }
+    return true;
   }
   async function remove(){
     if(!photo)return;
     if(!confirm){setConfirm(true);return;}
-    const ok=await save({photos:details.filter(a=>a.id!==id),cover:cover?.id===id?undefined:story.cover},photos.filter(p=>p.id!==id));
-    if(!ok)return;
+    const changes={photos:details.filter(a=>a.id!==id),cover:cover?.id===id?undefined:story.cover};
+    if(!await save(changes,photos.filter(p=>p.id!==id)))return;
     go(origin);
-    await Promise.all((meta.comments??[]).map(c=>c.voiceId?removeVoice(c.voiceId,isDemo):true));
-    if(!isDemo){
-      const removed=await fetch('/api/photos/'+encodeURIComponent(id),{method:'DELETE'}).catch(()=>null);
-      if(!removed?.ok){notify('앨범에서는 지웠지만 저장소의 사진은 삭제되지 않았어요.');return;}
+    // PostgreSQL retires every last reference in the same transaction.
+    if(supabase&&!isDemo){notify('사진과 한마디를 지웠어요.');return;}
+    const remaining={...story,...changes};
+    const voices=new Set((meta.comments??[]).flatMap(c=>c.voiceId?[c.voiceId]:[]));
+    const results=[isDemo||await deleteUpload('photos',id,familyScope)];
+    // A single photo can have 400 comments. Avoid flooding the connection.
+    const orphaned=Array.from(voices).filter(voiceId=>!hasVoice(remaining,voiceId));
+    for(let i=0;i<orphaned.length;i+=4){
+      results.push(...await Promise.all(orphaned.slice(i,i+4).map(voiceId=>removeVoice(voiceId,isDemo,familyScope))));
     }
-    notify('사진과 한마디를 지웠어요.');
+    notify(results.every(Boolean)?'사진과 한마디를 지웠어요.':'앨범에서 지웠지만 일부 파일 삭제는 확인하지 못했어요.');
   }
   async function react(icon:StoryReaction){
     const list=meta.reactions??[];
@@ -273,7 +287,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
       {throwback && <button className="st-throw" onClick={()=>show(throwback.id)}><img src={throwback.url} alt=""/><span><b>작년 오늘</b>{throwback.caption||'우리 가족의 하루'}</span><ChevronRight size={18}/></button>}
       <button className="st-line" onClick={()=>go('guest')}><MessageCircleHeart size={22}/>우리집 방명록<ChevronRight size={19}/></button>
     </>}
-    {page==='guest'&&<Notes isDemo={isDemo} key="guest" guest notes={story.guestbook??[]} members={members} selected={current.id} busy={busy} onChange={guestbook=>save({guestbook})}/>}
+    {page==='guest'&&<Notes connection={connection} isDemo={isDemo} key="guest" guest notes={story.guestbook??[]} members={members} selected={current.id} busy={busy} onChange={(guestbook,removed)=>saveNotes({guestbook},removed)}/>}
     {page==='collection'&&<>
       <div className="st-filter">
         <select value={month} aria-label="앨범 월 선택" onChange={e=>setMonth(e.target.value)}><option value="">모든 날짜</option>{Array.from(new Set(photos.map(p=>p.date.slice(0,7)))).map(key=><option key={key} value={key}>{key.replace(/^(\d+)-0?(\d+)$/,'$1년 $2월')}</option>)}</select>
@@ -286,7 +300,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
       {!filtered.length&&<div className="st-empty">이 조건에 맞는 사진이 없어요.</div>}
       {Array.from(new Set(filtered.map(p=>p.date.slice(0,7)))).map(monthKey=><section className="st-dates" key={monthKey}><h3>{monthKey.replace(/^(\d+)-0?(\d+)$/,'$1년 $2월')}</h3><div className="st-grid">{photoButtons(filtered.filter(p=>p.date.startsWith(monthKey)))}</div></section>)}
       <button className="st-primary" onClick={()=>{setOrigin('collection');compose()}}><Camera/>사진 담기</button>
-      {movie&&filtered.length>0&&<StoryPlayer notify={notify} photos={filtered} title={title} track={track} onClose={()=>setMovie(false)}/>}
+      {movie&&filtered.length>0&&<StoryPlayer key={filtered.map(p=>p.id).join('|')} notify={notify} photos={filtered} title={title} track={track} onClose={()=>setMovie(false)}/>}
       <article className="st-print">
         <h2>{state.family.name} · {title}</h2>
         <div>{filtered.map(p=><figure key={p.id}><img src={p.url} alt={p.caption}/><figcaption>{p.caption}{annotation(p)?.ink?.length?<Handwriting ink={annotation(p)?.ink}/>:null}<small>{pretty(p.date)}</small></figcaption></figure>)}</div>
@@ -299,26 +313,27 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
             <img src={preview||photo?.url} alt="올릴 사진"/>
             {!edit&&<span><ImagePlus size={17}/>사진 변경</span>}
           </>:<div><div className="st-camera"><Camera size={35}/></div><b>사진 고르기</b><small>JPG, PNG, WebP · 최대 5MB</small></div>}
-          {!edit&&<input type="file" name="photo" aria-label="사진 고르기" accept="image/jpeg,image/png,image/webp" onChange={selectFile}/>}
+          {!edit&&<input disabled={busy} type="file" name="photo" aria-label="사진 고르기" accept="image/jpeg,image/png,image/webp" onChange={selectFile}/>}
         </label>
-        <label className="st-caption"><input aria-label="사진 설명" value={caption} onChange={e=>setCaption(e.target.value)} placeholder="어떤 순간이었나요?" maxLength={500}/><Pencil size={19}/></label>
+        <label className="st-caption"><input disabled={busy} aria-label="사진 설명" value={caption} onChange={e=>setCaption(e.target.value)} placeholder="어떤 순간이었나요?" maxLength={500}/><Pencil size={19}/></label>
       </div>
       <div className="st-form">
-        <button type="button" className="st-line" onClick={()=>setPanel('people')}>
+        <button disabled={busy} type="button" className="st-line" onClick={()=>setPanel('people')}>
           <b>함께한 가족</b>
           <span className="st-people">{members.filter(m=>people.includes(m.id)).slice(0,2).map(m=><Avatar key={m.id} member={m} size={30}/>)}</span>
           <span>{peopleCount===0?'우리 가족 모두':peopleCount>2?peopleCount+'명':personNames(people)}</span>
           <ChevronRight size={19}/>
         </button>
-        <button type="button" className="st-line" onClick={()=>setPanel('link')}>
+        <button disabled={busy} type="button" className="st-line" onClick={()=>setPanel('link')}>
           <b>{linkedItem?.kind==='보상'?'연결한 보상':'연결한 약속'}</b>
           <span>{linkedItem?.title||'선택하기'}</span><ChevronRight size={19}/>
         </button>
-        <label className="st-line st-date"><b>사진 날짜</b><input type="date" aria-label="사진 날짜" value={date} onChange={e=>setDate(e.target.value)} required /></label>
-        <button type="button" className="st-line" role="switch" aria-checked={pin} onClick={()=>setPin(!pin)}>
+        <label className="st-line st-date"><b>사진 날짜</b><input disabled={busy} type="date" aria-label="사진 날짜" value={date} onChange={e=>setDate(e.target.value)} required /></label>
+        <button disabled={busy} type="button" className="st-line" role="switch" aria-checked={pin} onClick={()=>setPin(!pin)}>
           <b>거실 액자에 걸기</b><span className="st-switch"/>
         </button>
         <p className="st-hint"><LockKeyhole size={16}/>{isDemo?'예시 사진은 이 화면에서만 볼 수 있어요.':'우리 가족만 볼 수 있어요.'}</p>
+        {!isDemo&&supabase&&file&&file.size>directPhotoLimit&&<p className="st-hint">4MB를 넘는 사진은 용량을 줄여서 저장해요.</p>}
         {error&&<p role="alert" className="st-error">{error}</p>}
         <button className="st-primary" disabled={busy} type="submit"><Check/>{busy?'저장하는 중…':edit?'수정한 이야기 저장':'이야기 올리기'}</button>
       </div>
@@ -349,7 +364,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
           </div>
         </div>
         {(meta.members?.length??0)>1&&<p className="st-together">함께한 가족 · {personNames(meta.members??[])}</p>}
-        <Notes isDemo={isDemo} key={photo.id} members={members} selected={current.id} notes={meta.comments??[]} busy={busy} onChange={comments=>save({photos:patch({...meta,comments})})}/>
+        <Notes connection={connection} isDemo={isDemo} key={photo.id} members={members} selected={current.id} notes={meta.comments??[]} busy={busy} onChange={(comments,removed)=>saveNotes({photos:patch({...meta,comments})},removed)}/>
       </div>
     </div>}
     {page==='photo'&&!photo&&<p className="st-hint">이 사진이 앨범에서 삭제됐어요.</p>}
@@ -361,6 +376,7 @@ export default function Story({state,activeMemberId,onChange,notify,isDemo,onBac
         <button type="button" onClick={()=>{setPanel(null);setEmojis(true)}}><SmilePlus size={19}/>스티커 붙이기</button>
         <button type="button" onClick={()=>setPanel('pen')}><Pencil size={19}/>손글씨 남기기</button>
         <a href={photo.url} target="_blank"  rel="noreferrer"><Camera size={19}/>원본 크게 보기</a>
+        <a href={photo.url} download><Download size={19}/>사진 내려받기</a>
         <button type="button" className="st-delete" disabled={busy} onClick={()=>void remove()}><Trash2 size={19}/>{confirm?'사진과 한마디를 모두 삭제할까요?':'사진 삭제'}</button>
       </div>
     </PanelModal>}

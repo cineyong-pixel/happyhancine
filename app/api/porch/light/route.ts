@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DAY_MS, opaqueIdSchema, porchDb, PorchError, porchFailure, porchJson, porchOwner, privateLight, readPorchJson, requirePorchOrigin, type LightRow } from '@/lib/porch-server';
+import { DAY_MS, opaqueIdSchema, porchDb, postgresPorch, PorchError, porchFailure, porchJson, porchOwner, privateLight, readPorchJson, requirePorchOrigin, type LightRow } from '@/lib/porch-server';
 
 export const dynamic = 'force-dynamic';
 const payloadSchema = z.discriminatedUnion('action', [
@@ -13,6 +13,7 @@ export async function POST(request: Request) {
     requirePorchOrigin(request);
     const parsed = payloadSchema.safeParse(await readPorchJson(request));
     if (!parsed.success) throw new PorchError('응원등을 다시 선택해 주세요.', 400, 'INVALID_REQUEST');
+    if (postgresPorch()) return await (await import('@/lib/porch-pg')).changeLight(request, owner, parsed.data);
     const db = porchDb();
     const now = new Date();
     const stamp = now.toISOString();

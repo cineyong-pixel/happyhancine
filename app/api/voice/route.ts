@@ -15,6 +15,7 @@ export async function POST(request:Request){
  const buf=new Uint8Array(await file.arrayBuffer());
  const mime=buf[0]===0x1a&&buf[1]===0x45&&buf[2]===0xdf&&buf[3]===0xa3?'audio/webm':new TextDecoder().decode(buf.slice(4,8))==='ftyp'?'audio/mp4':'';
  if(!mime||!file.type.startsWith('audio/'))throw Error();
+ if(!env.DB)return (await import('@/lib/family-media')).uploadMedia(request,user,'voice',mime,buf);
  const id=crypto.randomUUID();
  await env.BUCKET!.put('voice/'+await ownerPrefix(user.userId)+'/'+id,buf,{httpMetadata:{contentType:mime}});
  return json({id,url:'/api/voice/'+id},201)
