@@ -12,8 +12,8 @@ const avatarKeys = ['bear', 'rabbit', 'cat', 'chick', 'fox', 'dog', 'koala', 'pa
 const moods = ['좋아요', '신나요', '평온해요', '조금 지쳐요', '응원이 필요해요'];
 const stamp = (value: string) => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' }).format(d); };
 
-export type FamilyProps = SecondaryProps & { initialTab?: 'heart' | 'wishes' | 'album' | 'settings' };
-export default function Family({ state, activeMemberId, onChange, notify, isDemo, initialTab = 'heart' }: FamilyProps) {
+export type FamilyProps = SecondaryProps & { embedded?: boolean; initialTab?: 'heart' | 'wishes' | 'album' | 'settings' };
+export default function Family({ state, activeMemberId, onChange, notify, isDemo, embedded = false, initialTab = 'heart' }: FamilyProps) {
   const [tab, setTab] = useState<'heart' | 'wishes' | 'album' | 'settings'>(initialTab);
   useEffect(() => { setTab(initialTab); }, [initialTab]);
   const stateRef = useRef(state), busyRef = useRef(false); stateRef.current = state;
@@ -109,8 +109,10 @@ export default function Family({ state, activeMemberId, onChange, notify, isDemo
   }
 
   return <section className="sx-page">
+    {!embedded && <>
     <div className="sx-page-heading"><div><span className="sx-eyebrow">서로의 마음이 모이는 곳</span><h1>다정한 우리집<span className="sx-heading-dot">.</span></h1><p>가까운 사이일수록, 마음을 자주 전해요.</p></div><span className="sx-page-emblem sx-pink"><Heart size={34} strokeWidth={1.6}/></span></div>
     <div className="sx-tabs" role="tablist" aria-label="우리집 메뉴">{([['heart', '마음 나눔'], ['wishes', '부탁함'], ['album', '앨범'], ['settings', '가족 설정']] as const).map(([key, label]) => <button type="button" role="tab" aria-selected={tab === key} key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}{key === 'wishes' && state.wishes.some(w => w.status === 'open') && <span className="sx-tab-dot"/>}</button>)}</div>
+    </>}
     {tab === 'heart' && <>
       <div className="sx-heart-banner"><div><span className="sx-eyebrow">오늘의 다정함을 한 스푼</span><h2>고맙다는 말,<br/>오늘은 꼭 전해볼까요?</h2><button className="sx-button" onClick={() => open('message')}><Heart size={17}/>마음 남기기</button></div><div className="sx-heart-art" aria-hidden="true"><span>♥</span><span>♥</span><i>고마워</i></div></div>
       <div className="sx-section-heading"><h2>우리 가족 이야기 <span>{state.messages.length}</span></h2><span className="sx-muted">칭찬, 고마움, 소소한 이야기</span></div>

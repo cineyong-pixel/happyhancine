@@ -223,7 +223,7 @@ export default function FrontDoor({ state, activeMemberId, isDemo, authorized, o
 
   return <section className="pd-page">
     <header className="pd-page-heading"><div><span className="pd-eyebrow">마음을 놓고 가는 작은 자리</span><h1>현관<span>.</span></h1><p>밖에서 온 마음은 현관까지만,<br className="pd-mobile-break"/> 우리 가족의 이야기는 집 안에만.</p></div><span className="pd-door-mark"><House size={29} strokeWidth={1.7}/><Heart size={13}/></span></header>
-    {sample && <div className="pd-sample-banner" role="status"><div><strong>화면 예시를 보고 있어요</strong><span>이 응원등과 엽서는 실제 이웃에게 연결되지 않아요.</span></div><button type="button" onClick={stopSample} disabled={busy}>실제 현관으로 돌아가기</button></div>}
+    {sample && <div className="pd-sample-banner" role="status"><div><strong>화면 예시</strong><span>실제 이웃과 연결되지 않아요.</span></div><button type="button" aria-label="실제 현관으로 돌아가기" onClick={stopSample} disabled={busy}>돌아가기</button></div>}
     <div className="pd-tabs" role="tablist" aria-label="현관 메뉴">{([['mine', '우리집 응원등'], ['neighbors', '이웃에게 응원'], ['mail', '도착한 엽서']] as const).map(([id, label]) => <button type="button" role="tab" aria-selected={tab === id} aria-controls={`porch-panel-${id}`} id={`porch-tab-${id}`} key={id} className={tab === id ? 'active' : ''} onClick={() => chooseTab(id)}>{label}{id === 'mail' && unread > 0 && <span className="pd-unread-dot" aria-label="새 엽서 있음"/>}</button>)}</div>
 
     {tab === 'mine' && <div id="porch-panel-mine" role="tabpanel" aria-labelledby="porch-tab-mine">

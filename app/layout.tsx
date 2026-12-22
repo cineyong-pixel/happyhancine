@@ -6,6 +6,8 @@ import './porch.css';
 import './train.css';
 import './wishes.css';
 import './wish-links.css';
+import './refinement.css';
+import './today-home.css';
 export const metadata: Metadata = {
   title: '모아집 · 다정한 우리 가족 앱',
   description: '작은 약속이 모여, 다정한 우리집. 가족의 약속, 일정, 용돈과 추억을 한곳에 모아요.',
