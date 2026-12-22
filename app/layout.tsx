@@ -19,3 +19,4 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export default function RootLayout({children}: Readonly<{children:React.ReactNode}>) {
   return <html lang="ko"><body>{children}</body></html>;
 }
+import './promise.css';import './story.css';import './rail.css';import './moa.css';

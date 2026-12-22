@@ -88,3 +88,14 @@ function safeDecodeURIComponent(value: string): string | null {
     return null;
   }
 }
+
+// Resolve the household server side on every read/write. The browser cannot
+// choose another account by sending a profile name or an owner ID.
+export async function getFamilyUser() {
+  const user=await getChatGPTUser();
+  if(!user)return null;
+  const {env}=await import('cloudflare:workers');
+  const link=await env.DB?.prepare('SELECT id,owner FROM family_invitations WHERE guest=?')
+    .bind(user.userId).first<{id:string;owner:string}>();
+  return {...user,userId:link?.owner??user.userId,scope:link?.id??''};
+}

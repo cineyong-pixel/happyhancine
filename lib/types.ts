@@ -5,6 +5,7 @@ export interface Member {
   avatar: string;
   birthday: string;
   mood: string;
+  rewardGoal?: string;
 }
 export interface Task {
   id: string;
@@ -15,6 +16,7 @@ export interface Task {
   repeat: 'once' | 'daily' | 'weekdays';
   points: number;
   completions: string[];
+  pairId?: string;
 }
 export interface Goal {
   id: string;
@@ -53,6 +55,8 @@ export interface Redemption {
   date: string;
   status: 'requested' | 'preparing' | 'given' | 'cancelled';
   giverId?: string;
+  reply?: string;
+  eventId?: string;
 }
 export interface Message {
   id: string;
@@ -69,6 +73,10 @@ export interface Wish {
   assigneeId: string;
   status: 'open' | 'accepted' | 'done';
   createdAt: string;
+  proposedBy?: string;
+  pendingReply?: boolean;
+  proposalDate?: string;
+  proposalTime?: string;
   dueDate?: string;
   time?: string;
 }
@@ -76,6 +84,7 @@ export interface Photo { id: string; url: string; caption: string; date: string;
 export interface Investment { id: string; title: string; invested: number; current: number; date: string; note: string; }
 export interface FamilyState {
   schemaVersion: 1;
+  story?: import('./story-schema').StoryData;
   family: { name: string; motto: string };
   members: Member[];
   tasks: Task[];

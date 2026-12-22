@@ -15,6 +15,13 @@
       "when": 1795095444921,
       "tag": "0001_dark_the_executioner",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797561252623,
+      "tag": "0002_mixed_crystal",
+      "breakpoints": true
     }
   ]
 }

@@ -74,5 +74,38 @@ export function transitionTrain(state: FamilyState, redemptionId: string, nextSt
   }
   if (redemption.status === nextStatus) return { ok: true, state, redemption };
   const updated: Redemption = { ...redemption, status: nextStatus };
-  return { ok: true, state: { ...state, redemptions: state.redemptions.map(item => item.id === redemptionId ? updated : item) }, redemption: updated };
+  const removeSchedule = nextStatus === 'cancelled' && redemption.eventId;
+  if (removeSchedule) delete updated.eventId;
+  return { ok: true, state: { ...state,
+    events: removeSchedule ? state.events.filter(event => event.id !== removeSchedule) : state.events,
+    redemptions: state.redemptions.map(item => item.id === redemptionId ? updated : item) }, redemption: updated };
+}
+
+/** A giver's reply, the preparation step and its calendar entry save atomically. */
+export function prepareTrain(state: FamilyState, redemptionId: string, input: {
+  giverId: string; reply: string; date: string; time: string; eventId: string;
+}): TrainMutationResult {
+  const original = state.redemptions.find(r => r.id === redemptionId);
+  if (!original) return {ok:false, error:'기차가 돌아왔어요. 소식을 다시 확인해 주세요.'};
+  const adult = state.members.find(m => m.role === 'adult' && m.id === input.giverId);
+  const designated = state.members.find(m => m.role === 'adult' && m.id === original.giverId);
+  if (!adult || (designated && designated.id !== adult.id)) return {ok:false, error:'이 선물을 준비할 어른의 프로필에서 답장을 남겨 주세요.'};
+  if (input.time && (!input.date || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time))) return {ok:false,error:'함께할 날짜와 시간을 확인해 주세요.'};
+  if (input.date && (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !Number.isFinite(Date.parse(input.date)) || new Date(input.date).toISOString().slice(0,10) !== input.date)) return {ok:false,error:'함께할 날짜를 확인해 주세요.'};
+  if (input.reply.trim().length>180) return {ok:false,error:'답장은 180자까지 남길 수 있어요.'};
+  const result = transitionTrain(state,redemptionId,'preparing');
+  if (!result.ok) return result;
+  const previous = state.events.find(e => e.id === original.eventId);
+  const eventId = previous?.id ?? input.eventId;
+  if (input.date && !previous && (!/^[a-zA-Z0-9_-]{1,80}$/.test(eventId) || state.events.some(e=>e.id===eventId))) return {ok:false,error:'새 일정 번호를 준비하고 있어요. 다시 저장해 주세요.'};
+  const reply = input.reply.trim();
+  const updated = {...result.redemption,giverId:adult.id,reply,eventId:input.date?eventId:undefined};
+  const recipient = state.members.find(m=>m.id===original.memberId);
+  const events = previous ? state.events.filter(e=>e.id!==eventId) : [...state.events];
+  if (input.date) events.push({
+    id:eventId, title:previous?.title ?? original.title, memberId:previous?.memberId ?? 'all', date:input.date,
+    time:input.time, endTime:previous?.time===input.time ? previous.endTime : '',
+    note:previous?.note ?? [(recipient?.name||"가족")+"의 보상기차","함께할 가족 " + adult.name].join(' · '),
+  });
+  return {ok:true, redemption:updated, state:{...state,events,redemptions:state.redemptions.map(item=>item.id===redemptionId?updated:item)}};
 }

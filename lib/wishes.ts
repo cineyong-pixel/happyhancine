@@ -30,6 +30,7 @@ export function buildWishActivities(state: FamilyState): { tasks: ActivityTask[]
   const tasks: ActivityTask[] = [...state.tasks];
   const events: ActivityEvent[] = [...state.events];
   for (const wish of state.wishes) {
+    if (wish.status === "open" && wish.pendingReply) continue;
     const date = wishDate(wish);
     if (!date) continue;
     const completed = wish.status === 'done';
@@ -58,4 +59,35 @@ export function buildWishActivities(state: FamilyState): { tasks: ActivityTask[]
     });
   }
   return { tasks, events };
+}
+
+/** A proposed date is private to the request until the other person accepts it.
+ * Older dated requests keep their linked calendar entries without migration. */
+export function wishTurn(w: Wish, person: string): boolean {
+  if (w.status !== 'open' || person === 'all') return false;
+  const sender = w.proposedBy || w.fromId;
+  if (sender !== w.fromId) return person === w.fromId;
+  return (w.assigneeId === 'all' && person !== w.fromId) || person === w.assigneeId;
+}
+
+export function clearProposal(w: Wish): Wish {
+  const item={...w};
+  delete item.pendingReply;
+  delete item.proposedBy;
+  delete item.proposalDate;
+  delete item.proposalTime;
+  return item;
+}
+
+export function proposeTime(w: Wish, person: string, day: string, time: string): Wish {
+  if (!wishTurn(w,person) || !validDateKey(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('부탁 내용과 시간을 다시 확인해 주세요.');
+  return {...w, pendingReply:true, proposedBy:person, proposalDate:day, proposalTime:time,
+    assigneeId:w.assigneeId==='all' ? person : w.assigneeId};
+}
+
+export function acceptProposal(w: Wish, person: string): Wish {
+  if (!wishTurn(w,person)) throw new Error('답장할 가족을 확인해 주세요.');
+  return {...clearProposal(w), status:'accepted',
+    assigneeId:w.assigneeId==='all'?person:w.assigneeId,
+    dueDate:w.proposalDate||wishDate(w), time:w.proposalDate?(w.proposalTime||''):(w.time||'')};
 }

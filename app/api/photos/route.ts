@@ -1,12 +1,12 @@
 import { env } from 'cloudflare:workers';
-import { getChatGPTUser } from '../../chatgpt-auth';
+import { getFamilyUser } from '../../chatgpt-auth';
 import { boundedBody, checkOrigin, imageType, json, ownerPrefix } from '@/lib/api-utils';
 
 export const dynamic = 'force-dynamic';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export async function POST(request: Request) {
-  const user = await getChatGPTUser();
+  const user = await getFamilyUser();
   if (!user) return json({ error: '사진을 올리려면 로그인해 주세요.' }, 401);
   if (!checkOrigin(request)) return json({ error: '이 앱 안에서 다시 시도해 주세요.' }, 403);
   if (!env.BUCKET) return json({ error: '사진 저장 공간을 준비하고 있어요.' }, 503);

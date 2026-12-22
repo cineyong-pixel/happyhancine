@@ -42,3 +42,13 @@ export const porchPostcards = sqliteTable('porch_postcards', {
   index('porch_postcards_visitor_day').on(table.visitorHash, table.createdAt),
   index('porch_postcards_owner_created').on(table.ownerId, table.createdAt),
 ]);
+
+// Explicit, expiring, single-use family invitations. No family snapshots are moved.
+export const familyInvitations = sqliteTable('family_invitations', {
+  id: text('id').primaryKey(),
+  owner: text('owner').notNull(),
+  digest: text('digest').notNull().unique(),
+  expires: integer('expires').notNull(),
+  guest: text('guest').unique(),
+  label: text('label').notNull(),
+}, table=> [index('family_invitation_owner').on(table.owner)]);

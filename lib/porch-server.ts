@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { getChatGPTUser } from '@/app/chatgpt-auth';
+import { getFamilyUser } from '@/app/chatgpt-auth';
 import { z } from 'zod';
 import { boundedBody, privateHeaders } from './api-utils';
 import { koreaDate } from './data';
@@ -29,11 +29,11 @@ export function porchDb(): D1Database {
   return env.DB;
 }
 export async function porchOwner() {
-  const user = await getChatGPTUser();
+  const user = await getFamilyUser();
   if (!user) throw new PorchError('내 응원등과 도착한 카드는 로그인 후 볼 수 있어요.', 401, 'SIGN_IN_REQUIRED');
   return user;
 }
-export async function optionalPorchOwner() { return getChatGPTUser(); }
+export async function optionalPorchOwner() { return getFamilyUser(); }
 
 /** Unsafe methods require a browser same-origin request, never a cross-site form. */
 export function requirePorchOrigin(request: Request, postcard = false): void {

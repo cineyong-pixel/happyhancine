@@ -1,65 +1,129 @@
 'use client';
-
-import { useState, type ReactNode } from 'react';
-import { BookHeart, CalendarDays, Check, CheckCheck, Heart, MessageCircle, Plus, Sprout, Users } from 'lucide-react';
-import type { FamilyState, Goal } from '@/lib/types';
-import type { ActivityTask } from '@/lib/wishes';
-import { todayTasks } from '@/lib/data';
-import { Avatar } from './Common';
+import {useState, type ReactNode} from 'react';
+import {CalendarDays,Check,ChevronLeft,ChevronRight,ClipboardCheck,Heart,Plus} from 'lucide-react';
+import type {FamilyState, Goal, Wish} from '@/lib/types';
+import {todayTasks} from '@/lib/data';
+import {wishTurn, type ActivityTask} from '@/lib/wishes';
+import {Avatar} from './Common';
+import PromiseHistory from './PromiseHistory';
+import {Acorns,canCheck,isFinished,getPartner,TaskIcon} from './PromiseDetail';
+import RequestInbox from './RequestInbox';
 
 type Props = {
   state: FamilyState; tasks: ActivityTask[]; today: string; active: string; mode: string;
   onMode: (mode: string) => void; onAdd: () => void; onSchedule: () => void;
-  renderTask: (task: ActivityTask) => ReactNode; renderGoal: (goal: Goal) => ReactNode; renderWishes: () => ReactNode;
+  renderTask?: (task: ActivityTask) => ReactNode; renderGoal: (goal: Goal) => ReactNode; renderWishes?: () => ReactNode;
+  onDetail: (task:ActivityTask)=>void; onToggle:(task:ActivityTask)=>void; saving?:boolean;
+  onAddWish:()=>void; onOpenWish:(id:string)=>void; onSaveWish:(updated:Wish)=>Promise<boolean>;
 };
-function complete(t: ActivityTask, date: string) { return t.completions.includes(t.repeat === 'once' ? t.date : date); }
-function dateText(date: string) { return `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`; }
+function shift(day:string,amount:number){
+  const date=new Date(day+'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate()+amount);
+  return date.toISOString().slice(0,10);
+}
+const pretty=(day:string)=>Number(day.slice(5,7))+'월 '+Number(day.slice(8))+'일';
+const labels=['월','화','수','목','금','토','일'];
+const modes=[['list','약속'],['history','기록'],['goals','목표'],['rules','규칙'],['wishes','부탁함']];
 
-export default function PromiseStory({ state, tasks, today, active, mode, onMode, onAdd, onSchedule, renderTask, renderGoal, renderWishes }: Props) {
-  const [range, setRange] = useState<'today' | 'all'>('today');
-  const [historyCount, setHistoryCount] = useState(12);
-  const belongs = (id: string) => active === 'all' || id === active || id === 'all';
-  const visible = tasks.filter(t => belongs(t.memberId));
-  const dueIds = new Set(todayTasks({ ...state, tasks }, today, active).map(t => t.id));
-  const due = visible.filter(t => dueIds.has(t.id) || (t.repeat === 'once' && t.date < today && !complete(t, today)));
-  const entries = (range === 'today' ? due : visible).sort((a, b) => Number(complete(a, today)) - Number(complete(b, today)) || a.date.localeCompare(b.date));
-  const rules = visible.filter(t => t.kind === 'rule');
-  const goals = state.goals.filter(g => belongs(g.memberId));
-  const pending = state.wishes.filter(w => w.status === 'open' && (active === 'all' || w.fromId === active || w.assigneeId === active || w.assigneeId === 'all')).length;
-  const history = visible.flatMap(t => [...new Set(t.completions)].filter(date => date <= today).map(date => ({ task: t, date }))).sort((a, b) => b.date.localeCompare(a.date));
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(`${today}T12:00:00Z`); date.setUTCDate(date.getUTCDate() - 6 + i);
-    const key = date.toISOString().slice(0, 10);
-    const daily = todayTasks({ ...state, tasks }, key, active);
-    return { date: key, total: daily.length, done: daily.filter(task => complete(task, key)).length };
+function PromiseList({state,tasks,today,active,onDetail,onToggle,saving,onAdd}:Props){
+  const [day,setDay]=useState(today);
+  const [allDates,setAllDates]=useState(false);
+  const [filter,setFilter]=useState(0);
+  const start=(new Date(day+'T12:00:00Z').getUTCDay()+6)%7;
+  const week=labels.map((_,i)=>shift(day,i-start));
+  const current=state.members.find(m=>m.id===active);
+  const name=(id?:string)=>state.members.find(m=>m.id===id)?.name??'가족';
+  const wishById=new Map(state.wishes.map(w=>[w.id,w]));
+  const entries=new Set(todayTasks({...state,tasks},day,'all').map(t=>t.id));
+  const isShared=(task:ActivityTask)=>task.memberId==='all'||!!task.pairId||!!task.sourceWishId;
+  const visible=tasks.filter(t=>{
+    if(t.kind==="rule")return false;
+    const from=t.sourceWishId?wishById.get(t.sourceWishId)?.fromId:undefined;
+    if(active!=='all'&&active!==t.memberId&&t.memberId!=='all'&&active!==from)return false;
+    if(filter===1&&(t.memberId==='all'||(active!=='all'&&t.memberId!==active)))return false;
+    if(filter===2&&!isShared(t))return false;
+    if(allDates)return true;
+    return entries.has(t.id)||(day===today&&t.repeat==='once'&&t.date<today&&!isFinished(t,today));
   });
-  const weekTotal = week.reduce((sum, day) => sum + day.total, 0);
-  const weekDone = week.reduce((sum, day) => sum + day.done, 0);
-  const roles = [
-    { role: 'child', title: '아이의 약속', caption: '하나씩, 내 힘으로 해봐요', icon: Sprout },
-    { role: 'adult', title: '어른의 약속', caption: '엄마도 아빠도 함께 지켜요', icon: Heart },
-    { role: 'all', title: '함께하는 약속', caption: '우리 가족 모두의 작은 실천', icon: Users },
-  ];
-  const tabs = [{ id: 'list', title: '약속', icon: Heart }, { id: 'wishes', title: '부탁함', icon: MessageCircle }, { id: 'history', title: '함께한 기록', icon: BookHeart }, { id: 'goals', title: '목표', icon: Sprout }, { id: 'rules', title: '규칙', icon: Users }];
-  return <div className="ps-story">
-    <header className="ps-heading"><div><span className="ps-kicker">작은 실천이 모이는 곳</span><h1>우리집 약속이야기</h1><p>아이도, 어른도. 함께 정하고 하나씩 지켜요.</p></div><button className="ps-calendar" onClick={onSchedule}><CalendarDays size={19}/><span>달력</span></button></header>
-    <nav className="ps-tabs" aria-label="약속이야기 메뉴">{tabs.map(item => <button key={item.id} aria-current={mode === item.id ? 'page' : undefined} className={mode === item.id ? 'active' : ''} onClick={() => onMode(item.id)}><item.icon size={18}/>{item.title}{item.id === 'wishes' && pending > 0 && <span className="ps-count">{pending}</span>}</button>)}</nav>
-    {mode === 'list' && <>
-      <div className="ps-toolbar"><div className="ps-range" aria-label="약속 기간"><button className={range === 'today' ? 'active' : ''} aria-pressed={range === 'today'} onClick={() => setRange('today')}>오늘 할 약속</button><button className={range === 'all' ? 'active' : ''} aria-pressed={range === 'all'} onClick={() => setRange('all')}>전체</button></div><button className="ps-add" onClick={onAdd}><Plus size={18}/>약속 만들기</button></div>
-      <div className="ps-groups">{roles.map(group => {
-        const items = entries.filter(t => group.role === 'all' ? t.memberId === 'all' : state.members.find(m => m.id === t.memberId)?.role === group.role);
-        if (!items.length) return null;
-        return <section className={`ps-group ps-${group.role}`} key={group.role}><div className="ps-group-heading"><span className="ps-group-icon"><group.icon size={20}/></span><div><h2>{group.title}<span>{items.filter(t => complete(t, today)).length}/{items.length}</span></h2><p>{group.caption}</p></div><div className="ps-group-faces">{state.members.filter(m => group.role === 'all' || m.role === group.role).slice(0, 4).map(m => <Avatar member={m} size={32} key={m.id}/>)}</div></div><div>{items.map(t => <div key={t.id}>{renderTask(t)}</div>)}</div></section>;
-      })}</div>
-      {!entries.length && <div className="ps-empty"><img src="/brand/mascot-scene.svg" width="220" height="127" alt=""/><h2>{range === 'today' ? '오늘은 어떤 약속을 해볼까요?' : '우리집 첫 약속을 만들어요'}</h2><p>책 읽기, 먼저 인사하기처럼 작은 일부터 함께해요.</p><button className="ps-add" onClick={onAdd}><Plus size={18}/>약속 만들기</button>{range === 'today' && visible.some(t => t.kind !== 'rule') && <button className="ps-text-button" onClick={() => setRange('all')}>다른 날의 약속 보기</button>}</div>}
-      <p className="ps-point-note"><img src="/train/acorn.svg" width="20" height="20" alt=""/>개인 약속은 정해둔 도토리를 모아요. 함께하는 약속은 가족의 기록으로 남아요.</p>
-    </>}
-    {mode === 'wishes' && <div className="ps-wishes">{renderWishes()}</div>}
-    {mode === 'goals' && <><div className="ps-toolbar"><h2>함께 키우는 목표</h2><button className="ps-add" onClick={onAdd}><Plus size={18}/>목표 만들기</button></div><div className="full-goals-grid">{goals.map(g => <div key={g.id}>{renderGoal(g)}</div>)}</div>{!goals.length && <div className="ps-empty"><Sprout size={36}/><h2>우리의 다음 목표를 정해요</h2><p>책 한 권, 가족 산책 네 번. 함께 기록해요.</p><button className="ps-add" onClick={onAdd}><Plus size={18}/>목표 만들기</button></div>}</>}
-    {mode === 'rules' && <><div className="ps-toolbar"><h2>서로를 위한 우리집 규칙</h2><button className="ps-add" onClick={onAdd}><Plus size={18}/>규칙 만들기</button></div><section className="ps-group ps-all">{rules.map(t => <div key={t.id}>{renderTask(t)}</div>)}{!rules.length && <div className="ps-empty"><Users size={36}/><h2>우리집만의 다정한 규칙</h2><p>식사할 때 휴대폰 쉬기처럼 함께 정해보세요.</p></div>}</section></>}
-    {mode === 'history' && <section className="ps-history"><div className="ps-week"><div><span>최근 7일, 함께한 발걸음</span><strong>{weekDone}<small> / {weekTotal}개</small></strong><p>{weekTotal ? Math.round(weekDone / weekTotal * 100) : 0}%의 약속을 지켰어요.</p></div><ol aria-label="최근 7일 약속 기록">{week.map(day => <li key={day.date} aria-label={`${dateText(day.date)} 약속 ${day.total}개 중 ${day.done}개 완료`}><span>{day.done}<small>/{day.total}</small></span><div><i style={{height: `${day.total ? day.done / day.total * 100 : 0}%`}}/></div><small>{day.date.slice(5).replace('-', '.')}</small></li>)}</ol></div><div className="ps-history-intro"><span><CheckCheck size={24}/></span><div><h2>함께 지킨 약속 {history.length}개</h2><p>하나씩 해낸 순간이 우리집 이야기가 돼요.</p></div></div>{history.slice(0, historyCount).map(({ task, date }) => {
-      const member = state.members.find(m => m.id === task.memberId);
-      return <article className="ps-memory" key={`${task.id}-${date}`}><Avatar member={member} size={42}/><div><span>{date === today ? '오늘' : dateText(date)} · {member?.name || '가족 모두'}</span><h3>{task.title}</h3></div>{task.points > 0 && task.memberId !== 'all' ? <strong><img src="/train/acorn.svg" width="20" height="20" alt="도토리"/>+{task.points}</strong> : <span className="ps-memory-check"><Check size={18}/>함께했어요</span>}</article>;
-    })}{!history.length && <div className="ps-empty"><BookHeart size={40}/><h2>첫 이야기를 기다려요</h2><p>약속을 지키면 이곳에 차곡차곡 남아요.</p></div>}{history.length > historyCount && <button className="ps-history-more" onClick={() => setHistoryCount(n => n + 12)}>이전 기록 더 보기</button>}</section>}
-  </div>;
+  const doneCount=visible.filter(t=>isFinished(t,day)).length;
+  const facts=new Map(state.tasks.map(t=>[t.id,t]));
+  const partners=active==='all'?[]:visible.map(t=>getPartner(state,t)).filter((t):t is NonNullable<typeof t>=>!!t&&facts.has(t.id)&&!visible.some(a=>a.id===t.id));
+  const main=visible.sort((a,b)=>Number(isFinished(a,day))-Number(isFinished(b,day))||a.date.localeCompare(b.date));
+  const check=(task:ActivityTask,paired=false)=>{
+    const complete=isFinished(task,day);
+    const allow=day===today&&canCheck(task,today);
+    return <button className={'mp-verify'+(paired?' is-side':'')} aria-label={task.title+(complete?' 완료 취소':' 완료')} aria-pressed={complete} disabled={!allow||saving} onClick={()=>onToggle(task)}>
+      <span>{complete&&<Check size={17} strokeWidth={3.5}/>}</span>
+    </button>
+  };
+  function meta(task:ActivityTask){
+    const partner=getPartner(state,task);
+    const owner=task.memberId==='all'?'우리 가족':name(task.memberId);
+    const prefix=active==='all'||task.memberId!==active?owner+' · ':'';
+    const wish=task.sourceWishId && wishById.get(task.sourceWishId);
+    const overdue=task.repeat==='once'&&task.date<day&&!isFinished(task,day);
+    if(isFinished(task,day))return prefix+'완료';
+    if(overdue)return prefix+pretty(task.date)+' 약속';
+    if(allDates)return prefix+(task.repeat==='once'?pretty(task.date):task.repeat==='daily'?'매일':'평일');
+    if(wish)return prefix+name(wish.fromId)+'의 부탁'+(wish.time?' · '+wish.time:'');
+    if(partner)return prefix+name(partner.memberId)+'와 함께';
+
+    if(task.memberId==='all')return '우리 가족 모두';
+    return active==='all'?owner:'혼자서';
+  }
+  function pick(value:string){setDay(value);setAllDates(false)}
+  return <>
+    <div className="mp-days" role="group" aria-label="약속 날짜">
+      <button className="mp-arrow" aria-label="지난주" onClick={()=>pick(shift(day,-7))}><ChevronLeft size={18}/></button>
+      {week.map((key,i)=><button key={key} aria-label={pretty(key)+' '+labels[i]+'요일'} aria-pressed={day===key&&!allDates} className={key===today?'is-today':''} onClick={()=>pick(key)}><small>{labels[i]}</small><span>{Number(key.slice(8))}</span></button>)}
+      <button className="mp-arrow" aria-label="다음 주" onClick={()=>pick(shift(day,7))}><ChevronRight size={18}/></button>
+    </div>
+    <div className="mp-filters" role="group" aria-label="누구의 약속">{['전체',current?'내 약속':'개인 약속','함께하는 약속'].map((s,i)=><button key={s} aria-pressed={filter===i} onClick={()=>setFilter(i)}>{s}</button>)}</div>
+    <div className="mp-progress-head"><h2>{allDates?'모든 약속':day===today?'오늘의 약속':pretty(day)+' 약속'}</h2><span>{(day!==today||allDates)&&<button onClick={()=>pick(today)}>오늘로</button>}{doneCount} / {visible.length}</span></div>
+    <div className="mp-progress" role="progressbar" aria-label="지킨 약속" aria-valuemin={0} aria-valuemax={visible.length||1} aria-valuenow={doneCount}><i style={{width:(visible.length?doneCount/visible.length*100:0)+'%'}}/></div>
+    <div className="mp-workspace">
+      <div className="mp-rows">
+        {!main.length&&<div className="mp-empty"><ClipboardCheck size={31}/><h3>아직 적어 둔 약속이 없어요</h3><p>{filter?'다른 약속도 살펴볼까요?':'가족과 하고 싶은 일을 하나 정해 보세요.'}</p></div>}
+        {main.map(t=><article key={t.id} className={'mp-item'+(isFinished(t,day)?' is-complete':'')}>
+          <button className="mp-summary" onClick={()=>onDetail(t)}>
+            <TaskIcon title={t.title}/>
+            <span><strong>{t.title}</strong><small>{meta(t)}</small></span>
+            {t.points>0&&t.memberId!=='all'&&<Acorns n={t.points}/>}
+          </button>
+          {check(t)}
+        </article>)}
+      </div>
+      {partners.length>0&&<section className="mp-others">
+        <h3>{new Set(partners.map(m=>m.memberId)).size===1?name(partners[0].memberId)+'의 약속':'함께하는 가족의 약속'}</h3>
+        {partners.map(t=><article className="mp-item" key={t.id}>
+          <button className="mp-summary" onClick={()=>onDetail(t)}><Avatar member={state.members.find(m=>m.id===t.memberId)} size={47}/><span><strong>{t.title}</strong><small>{name(t.memberId)} · {isFinished(t,day)?'완료':'함께하기로 했어요'}</small></span></button>
+          {check(t,true)}
+        </article>)}
+      </section>}
+    </div>
+    <button className="mp-primary" onClick={onAdd}><Plus size={22} strokeWidth={3}/>{current?.role==='child'?'약속 제안하기':'약속 만들기'}</button>
+    {!allDates&&<button className="mp-all-dates" onClick={()=>{setDay(today);setAllDates(true)}}>다른 날짜의 약속 모두 보기<ChevronRight size={16}/></button>}
+  </>;
+}
+export default function PromiseStory(props:Props) {
+ const {state,tasks,today,active,mode,onMode,onAdd,onSchedule,renderGoal,onSaveWish,onOpenWish,onAddWish,saving,onDetail}=props;
+ const belongs=(id:string)=>active==='all'||id===active||id==='all';
+ const goals=state.goals.filter(g=>belongs(g.memberId));
+ const rules=tasks.filter(t=>t.kind==='rule'&&belongs(t.memberId));
+ const pending=state.wishes.filter(w=>active==='all'?w.status==='open':wishTurn(w,active)).length;
+ return <div className={'mp-story mp-mode-'+mode}>
+    {mode==='list'&&<PromiseList {...props} key={active+today}/>}
+    {mode==='wishes'&&<RequestInbox key={active} state={state} active={active} saving={saving} onOpen={onOpenWish} onAdd={onAddWish} onSave={onSaveWish}/>}
+    {mode==='history'&&<PromiseHistory tasks={tasks} active={active} state={state} today={today}/>}
+    {mode==='rules'&&<><h2>우리집 규칙</h2><div className="mp-rows">{rules.map(r=><article key={r.id} className="mp-item"><button className="mp-summary" onClick={()=>onDetail(r)}><TaskIcon title={r.title}/><span><strong>{r.title}</strong><small>{state.members.find(m=>m.id===r.memberId)?.name||'가족 모두'}</small></span><ChevronRight size={18}/></button></article>)}
+      {!rules.length&&<div className="mp-empty"><Heart/><h3>우리 가족만의 규칙을 정해요</h3><p>식사 시간에 휴대폰 쉬기처럼 작은 일부터 시작해요.</p></div>}</div>
+      <button onClick={onAdd} className="mp-primary"><Plus size={20}/>규칙 만들기</button></>}
+    {mode==='goals'&&<><h2>함께 키우는 목표</h2><div className="full-goals-grid">{goals.map(g=><div key={g.id}>{renderGoal(g)}</div>)}</div>
+      {!goals.length&&<div className="mp-empty"><Heart/><h3>다음 목표를 정해요</h3><p>책 한 권 읽기, 가족 산책 네 번. 함께 기록해요.</p></div>}
+      <button onClick={onAdd} className="mp-primary"><Plus size={20}/>목표 만들기</button></>}
+    <nav className="mp-tools" aria-label="약속 메뉴">
+      {modes.filter(([key])=>key!==mode).map(([key,label])=><button key={key} onClick={()=>{onMode(key);window.scrollTo(0,0)}}>{label}{key==='wishes'&&pending>0&&<i>{pending}</i>}</button>)}
+      <button onClick={onSchedule}><CalendarDays size={16}/>달력</button>
+    </nav>
+ </div>
 }

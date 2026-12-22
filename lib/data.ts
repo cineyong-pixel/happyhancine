@@ -1,6 +1,6 @@
 import type { FamilyState, Task } from './types';
 
-export const AVATARS = ['bear', 'rabbit', 'cat', 'chick'];
+export const AVATARS = ['bear', 'rabbit', 'squirrel','chick','dog','panda','fox','cat','koala'];
 export const MOODS = ['😊', '🥰', '😌', '😴', '😔', '😤', '🤩', '🤗'];
 
 export function uid(): string {
@@ -23,16 +23,16 @@ export function makeEmptyState(familyName = '우리 가족'): FamilyState {
     schemaVersion: 1,
     family: { name: familyName, motto: '작은 약속이 모여, 다정한 우리집.' },
     members: [
-      { id: 'dad', name: '아빠', role: 'adult', avatar: 'bear', birthday: '', mood: '😊' },
-      { id: 'mom', name: '엄마', role: 'adult', avatar: 'rabbit', birthday: '', mood: '🥰' },
-      { id: 'kid1', name: '첫째', role: 'child', avatar: 'cat', birthday: '', mood: '🤩' },
+      { id: 'dad', name: '아빠', role: 'adult', avatar: 'rabbit', birthday: '', mood: '😊' },
+      { id: 'mom', name: '엄마', role: 'adult', avatar: 'bear', birthday: '', mood: '🥰' },
+      { id: 'kid1', name: '첫째', role: 'child', avatar: 'squirrel', birthday: '', mood: '🤩' },
       { id: 'kid2', name: '둘째', role: 'child', avatar: 'chick', birthday: '', mood: '😊' },
     ],
     tasks: [], goals: [], events: [], transactions: [], redemptions: [], messages: [], wishes: [], photos: [], investments: [],
     rewards: [
-      { id: 'reward-1', title: '오늘의 간식 고르기', cost: 30, emoji: '🍪' },
-      { id: 'reward-2', title: '주말 영화 고르기', cost: 60, emoji: '🍿' },
-      { id: 'reward-3', title: '가족 소풍 가기', cost: 150, emoji: '🧺' },
+      { id: 'reward-1', title: '함께 영화 보기', cost: 30, emoji: '🍿' },
+      { id: 'reward-2', title: '가족 소풍 가기', cost: 50, emoji: '🧺' },
+      { id: 'reward-3', title: '간식 고르기', cost: 15, emoji: '🍦' },
     ],
   };
 }
@@ -42,13 +42,17 @@ export function makeDemoState(today: string = koreaDate()): FamilyState {
   const yesterday = shiftDate(today, -1);
   const lastWeek = shiftDate(today, -7);
   const tomorrow = shiftDate(today, 1);
+  const [dad,mom,child,little] = state.members;
+  state.members = [{...child,name:'태호',rewardGoal:'reward-1'},dad,mom,{...little,name:'동생'}];
+  state.rewards[0].title = '아빠랑 영화 보기';
   state.tasks = [
-    { id: 'task-1', title: '책 20분 읽기', memberId: 'kid1', kind: 'task', date: lastWeek, repeat: 'daily', points: 10, completions: [shiftDate(today, -3), shiftDate(today, -2), yesterday, today] },
-    { id: 'task-2', title: '내 방은 내가 정리하기', memberId: 'kid2', kind: 'task', date: lastWeek, repeat: 'daily', points: 10, completions: [shiftDate(today, -2), yesterday] },
-    { id: 'task-3', title: '분리수거 함께 하기', memberId: 'dad', kind: 'task', date: today, repeat: 'once', points: 15, completions: [] },
-    { id: 'task-4', title: '저녁 식사 준비하기', memberId: 'mom', kind: 'task', date: today, repeat: 'once', points: 15, completions: [today] },
-    { id: 'promise-1', title: '하루 한 번 고맙다고 말하기', memberId: 'all', kind: 'promise', date: lastWeek, repeat: 'daily', points: 0, completions: [yesterday] },
-    { id: 'rule-1', title: '식사할 때는 휴대폰 쉬기', memberId: 'all', kind: 'rule', date: lastWeek, repeat: 'daily', points: 0, completions: [yesterday] },
+    { id:'task-1',pairId:'books',title:'책 10분 읽기',memberId:'kid1',kind:'promise',date:lastWeek,repeat:'daily',points:10,completions:[yesterday] },
+    { id:'task-2',title:'내 방 정리하기',memberId:'kid1',kind:'promise',date:today,repeat:'daily',points:5,completions:[] },
+    { id:'task-3',title:'양치하기',memberId:'kid1',kind:'promise',date:lastWeek,repeat:'daily',points:5,completions:[yesterday,today] },
+    { id:'task-4',pairId:'books',title:'자기 전 책 읽어주기',memberId:'dad',kind:'promise',date:lastWeek,repeat:'daily',points:0,completions:[today] },
+    { id:'task-5',title:'잠들기 전 안아주기',memberId:'mom',kind:'promise',date:today,repeat:'daily',points:0,completions:[] },
+    { id:'task-6',title:'장난감 정리하기',memberId:'kid2',kind:'task',date:today,repeat:'daily',points:5,completions:[] },
+    { id:'rule-1',title:'식사할 때는 휴대폰 쉬기',memberId:'all',kind:'rule',date:lastWeek,repeat:'daily',points:0,completions:[yesterday] },
   ];
   state.goals = [
     { id: 'goal-1', title: '우리 가족 함께 산책하기', memberId: 'all', target: 10, current: 6, unit: '번', emoji: '🌿', dueDate: shiftDate(today, 20) },
@@ -71,7 +75,7 @@ export function makeDemoState(today: string = koreaDate()): FamilyState {
     { id: 'message-2', fromId: 'kid1', toId: 'dad', text: '아침에 데려다줘서 고마워요!', kind: 'love', createdAt: `${today}T08:45:00+09:00` },
   ];
   state.wishes = [
-    { id: 'wish-1', fromId: 'kid2', title: '내일 같이 쿠키 만들고 싶어요', assigneeId: 'all', status: 'open', createdAt: `${today}T15:00:00+09:00`, dueDate: tomorrow, time: '15:00' },
+    { id: 'wish-1', fromId: 'kid1', title: '같이 자전거 타요', assigneeId: 'dad', status: 'open', createdAt: `${today}T09:00:00+09:00`, dueDate: '', pendingReply:true, proposedBy:'dad', proposalDate:shiftDate(today,2), proposalTime:'15:00' },
     { id: 'wish-2', fromId: 'mom', title: '오는 길에 우유 사다 주세요', assigneeId: 'dad', status: 'open', createdAt: `${today}T15:30:00+09:00`, dueDate: today, time: '18:00' },
   ];
   state.investments = [{ id: 'investment-1', title: '가족 투자 공부 기록', invested: 100000, current: 102000, date: lastWeek, note: '직접 입력하는 예시 기록이에요.' }];

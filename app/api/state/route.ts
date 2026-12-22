@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { getChatGPTUser } from '../../chatgpt-auth';
+import { getFamilyUser } from '../../chatgpt-auth';
 import { boundedBody, checkOrigin, json } from '@/lib/api-utils';
 import { stateUpdateSchema, validateRelationships } from '@/lib/validation';
 
@@ -7,20 +7,21 @@ export const dynamic = 'force-dynamic';
 const MAX_STATE_BYTES = 1024 * 1024;
 
 export async function GET() {
-  const user = await getChatGPTUser();
+  const user = await getFamilyUser();
   if (!user) return json({ error: '가족 기록을 보려면 로그인해 주세요.' }, 401);
   if (!env.DB) return json({ error: '저장 공간을 준비하고 있어요. 잠시 후 다시 시도해 주세요.' }, 503);
   try {
     const row = await env.DB.prepare('SELECT state_json, version FROM family_states WHERE user_id = ?').bind(user.userId).first<{ state_json: string; version: number }>();
-    return json({ state: row ? JSON.parse(row.state_json) : null, version: row?.version ?? 0 });
+    return json({ ...(user.scope?{scope:user.scope}:{}),state: row ? JSON.parse(row.state_json) : null, version: row?.version ?? 0 });
   } catch {
     return json({ error: '가족 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }, 500);
   }
 }
 
 export async function PUT(request: Request) {
-  const user = await getChatGPTUser();
+  const user = await getFamilyUser();
   if (!user) return json({ error: '가족 기록을 저장하려면 로그인해 주세요.' }, 401);
+  if ((user.scope||'') !== (request.headers.get('x-moa-family')||'')) return json({error:'가족 연결이 바뀌었어요. 새로고침해 주세요.'},409);
   if (!checkOrigin(request)) return json({ error: '이 앱 안에서 다시 시도해 주세요.' }, 403);
   if (!request.headers.get('content-type')?.includes('application/json')) return json({ error: '기록 형식이 올바르지 않아요.' }, 415);
   if (!env.DB) return json({ error: '저장 공간을 준비하고 있어요. 잠시 후 다시 시도해 주세요.' }, 503);

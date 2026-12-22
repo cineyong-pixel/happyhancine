@@ -74,8 +74,9 @@ export default function FrontDoor({ state, activeMemberId, isDemo, authorized, o
   const [publicLoading, setPublicLoading] = useState(false), [privateLoading, setPrivateLoading] = useState(false);
   const [publicError, setPublicError] = useState(''), [privateError, setPrivateError] = useState('');
   const [authLost, setAuthLost] = useState(false);
-  const [sample, setSample] = useState(false);
-  const [sampleHouse, setSampleHouse] = useState<PrivatePorchResponse | null>(null);
+  const [sample, setSample] = useState(isDemo);
+  useEffect(()=>{if(!isDemo)setSample(false)},[isDemo]);
+  const [sampleHouse, setSampleHouse] = useState<PrivatePorchResponse | null>(()=>isDemo?samplePrivate('all'):null);
   const [sampleOutside, setSampleOutside] = useState<PublicPorchResponse>({ lights: [{ id: 'sample-neighbor-one' }, { id: 'sample-neighbor-two' }], sentLightIds: [], remainingToday: 10 });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [targetId, setTargetId] = useState(activeMemberId);
@@ -222,23 +223,34 @@ export default function FrontDoor({ state, activeMemberId, isDemo, authorized, o
   const gate = <div className="pd-private-gate"><span className="pd-gate-icon"><LockKeyhole size={27}/></span><div><h3>{authorized && !authLost ? '우리 가족의 현관을 만들어 주세요.' : '우리집 엽서는 로그인 후 볼 수 있어요.'}</h3><p>{authorized && !authLost ? '예시 가족을 실제 우리 가족으로 시작하면 응원등과 엽서가 저장돼요.' : '받는 가족과 도착한 엽서는 집 안에 보관해요.'}</p></div>{greetingAction()}</div>;
 
   return <section className="pd-page">
-    <header className="pd-page-heading"><div><span className="pd-eyebrow">마음을 놓고 가는 작은 자리</span><h1>현관<span>.</span></h1><p>밖에서 온 마음은 현관까지만,<br className="pd-mobile-break"/> 우리 가족의 이야기는 집 안에만.</p></div><span className="pd-door-mark"><House size={29} strokeWidth={1.7}/><Heart size={13}/></span></header>
-    {sample && <div className="pd-sample-banner" role="status"><div><strong>화면 예시</strong><span>실제 이웃과 연결되지 않아요.</span></div><button type="button" aria-label="실제 현관으로 돌아가기" onClick={stopSample} disabled={busy}>돌아가기</button></div>}
-    <div className="pd-tabs" role="tablist" aria-label="현관 메뉴">{([['mine', '우리집 응원등'], ['neighbors', '이웃에게 응원'], ['mail', '도착한 엽서']] as const).map(([id, label]) => <button type="button" role="tab" aria-selected={tab === id} aria-controls={`porch-panel-${id}`} id={`porch-tab-${id}`} key={id} className={tab === id ? 'active' : ''} onClick={() => chooseTab(id)}>{label}{id === 'mail' && unread > 0 && <span className="pd-unread-dot" aria-label="새 엽서 있음"/>}</button>)}</div>
-
-    {tab === 'mine' && <div id="porch-panel-mine" role="tabpanel" aria-labelledby="porch-tab-mine">
-      <div className={`pd-hero ${activeLights.length ? 'pd-light-is-on' : ''}`}><div className="pd-hero-copy"><span className="pd-boundary-label"><LockKeyhole size={16}/>집 안 · 우리 가족의 자리</span><h2>{activeLights.length ? <>작은 응원등이<br/>켜져 있어요.</> : <>오늘은, 응원이<br/>필요한 날인가요?</>}</h2><p>{activeLights.length ? '이웃이 놓고 간 따뜻한 한마디를 우리 가족의 하루에 모아둘게요.' : '이유를 적지 않아도 괜찮아요. 응원등을 켜면 이웃이 정해진 응원 엽서를 놓고 갈 수 있어요.'}</p>{greetingAction(activeLights.length ? '다른 가족에게 응원등 켜기' : '응원등 켜기')}<span className="pd-hero-footnote"><Clock3 size={16}/>24시간 뒤 자동으로 꺼져요</span></div><div className="pd-lamp-scene" aria-hidden="true"><span className="pd-light-halo"/><img src={activeLights.length ? "/porch/porch-lamp-compact.svg" : "/porch/lamp-off-compact.svg"} alt=""/><span className="pd-scene-caption">a little light for you</span></div></div>
+    {sample && <div className="mj-sample"><span>체험 중 · 실제 이웃에게 전송되지 않아요</span><button onClick={stopSample}>실제 현관</button></div>}
+    {tab!=='mine'&&<button className="mj-porch-back" onClick={()=>chooseTab('mine')}>‹ 우리집 응원등으로</button>}
+    {tab==='mine' && <section>
+      <div className="mj-entrance">
+        <img src="/art/porch.webp" alt=""/>
+        <div><h2>{activeLights.length?<>응원등이<br/>켜졌어요</>:<>따뜻한 빛을<br/>켜 볼까요?</>}</h2>
+        <p>{activeLights.length?timeLeft(activeLights[0],adjustedNow):'24시간 동안 켜져요'}</p></div>
+      </div>
       {!sample && privateError && <ErrorNotice message={privateError} loading={privateLoading} onRetry={() => void loadPrivate()}/>}
       {!hasPrivateAccess ? gate : !sample && privateLoading && !privateData ? <LoadingNotice text="우리집 응원등을 확인하고 있어요."/> : currentPrivate && <>
-        <div className="pd-section-heading"><div><h3>우리집에 켜둔 응원등</h3><p>받는 가족은 이 집 안에서만 보여요.</p></div><span className="pd-inside-badge"><LockKeyhole size={15}/>집 안</span></div>
-        {activeLights.length > 0 ? <div className="pd-active-lights">{activeLights.map(light => <article className="pd-active-light" key={light.id}><span className="pd-bulb-icon"><Lightbulb size={26}/></span><div><h4>{targetName(light.targetId)}</h4><p><Clock3 size={15}/>{timeLeft(light, adjustedNow)}</p></div><button type="button" className="pd-button pd-quiet" disabled={busy} onClick={() => { setActionError(''); setSheet({ kind: 'off', light }); }}>응원등 끄기</button></article>)}</div> : <div className="pd-gentle-empty"><LampCeiling size={28}/><div><h4>응원등이 잠시 쉬고 있어요.</h4><p>우리 가족에게 응원이 필요한 날, 가볍게 켜 주세요.</p></div></div>}
-        {cards.length > 0 && <><div className="pd-section-heading"><div><h3>현관에 놓인 따뜻한 한 장</h3><p>받는 가족 {mailFilter === 'all' ? '모두' : targetName(mailFilter)}의 새 엽서는 ‘도착한 엽서’에서 볼 수 있어요.</p></div><button type="button" className="pd-button pd-quiet" onClick={() => chooseTab('mail')}>엽서함 열기</button></div><div className="pd-postcard-line">{cards.slice(0, 3).map(card => <PostcardTile key={card.id} card={card} target={targetName(card.targetId)} onClick={() => readCard(card)} compact/>)}</div></>}
-        {previousLights.length > 0 && <details className="pd-past-lights"><summary>지난 응원등 보기</summary><div>{previousLights.slice(0, 8).map(light => <p key={light.id}><span>{targetName(light.targetId)}</span><span>{displayDate(light.createdAt)} · {light.closedAt || light.status === 'off' ? '직접 껐어요' : '24시간이 지나 꺼졌어요'}</span></p>)}</div></details>}
+       <button type="button" className="mj-lamp" role="switch" aria-checked={!!activeLights.length} disabled={busy} onClick={()=>activeLights.length?setSheet({kind:'off',light:activeLights[0]}):openLight()}>
+        <Lightbulb/><b>{activeLights.length?targetName(activeLights[0].targetId):'우리집'} 응원등</b><i/>
+       </button>
+       <details className="mj-light-manage"><summary>가족별 응원등 관리 · {activeLights.length}개 켜짐</summary>
+        {activeLights.map(light=><div className="mj-linked" key={light.id}><b>{targetName(light.targetId)}</b><span>{timeLeft(light,adjustedNow)}</span><button disabled={busy} onClick={()=>setSheet({kind:'off',light})}>끄기</button></div>)}
+        {activeLights.length<state.members.length+1&&greetingAction('가족 선택해서 켜기')}
+        {previousLights.slice(0,8).map(light=><p key={light.id}>{targetName(light.targetId)} · {displayDate(light.createdAt)} · {light.status==='off'?'직접 끄기':'시간 종료'}</p>)}
+       </details>
+       <button className="mj-post-title" onClick={()=>chooseTab('mail')}><b>도착한 엽서</b> {cards.length}<span>모두 보기 ›</span></button>
+       {filteredCards.length===0&&<p className="mj-note">이웃의 따뜻한 엽서를 기다리고 있어요.</p>}
+       {filteredCards.slice(0,2).map((card,i)=><button type="button" key={card.id} className="mj-card" onClick={()=>readCard(card)}>
+        <img src={'/art/letter'+(i+1)+'.webp'} alt=""/><span><b>{presetOf(card.messageId)?.text||'엽서가 왔어요'}</b><small>이웃이 보낸 응원{!card.seenAt?' · 새 엽서':''}</small></span><span aria-hidden="true">›</span>
+       </button>)}
       </>}
-      <div className="pd-boundary-explainer"><div className="pd-boundary-outside"><span className="pd-boundary-label"><House size={17}/>현관 밖에 보이는 것</span><blockquote>“{OUTSIDE_TEXT}”</blockquote><p>이 한 문장과 응원등만 보여요.</p></div><div className="pd-boundary-inside"><span className="pd-boundary-label"><LockKeyhole size={17}/>집 안에만 남는 것</span><h3>우리 가족의 이름과 이야기</h3><p>누구에게 켠 등인지, 일정·약속·대화·사진은 이웃에게 보여주지 않아요.</p></div></div>
-    </div>}
-
-    {tab === 'neighbors' && <div id="porch-panel-neighbors" role="tabpanel" aria-labelledby="porch-tab-neighbors">
+      <button className="mj-do" onClick={()=>chooseTab('neighbors')}><Heart/>이웃에게 응원 보내기</button>
+      <details className="mj-light-manage"><summary>이웃에게 보이는 정보</summary>이웃은 “{OUTSIDE_TEXT}”라는 문장과 응원등만 볼 수 있어요. 이름과 사진, 일정은 공개하지 않아요.</details>
+    </section>}
+    {tab === 'neighbors' && <div id="porch-panel-neighbors" aria-label="이웃에게 응원">
       <div className="pd-neighbor-heading"><div><span className="pd-boundary-label"><Heart size={17}/>현관 밖 · 이름 없는 응원</span><h2>누군가의 오늘에,<br/>따뜻한 한 장을 놓아요.</h2><p>여섯 가지 응원 중 마음에 드는 한마디를 골라 주세요.<br/>보내는 사람도 ‘현관을 지나던 이웃’으로 전해져요.</p></div><img src="/porch/envelope.svg" alt=""/></div>
       {!sample && publicError && <ErrorNotice message={publicError} loading={publicLoading} onRetry={() => void loadPublic()}/>}
       {!sample && publicLoading && !publicData ? <LoadingNotice text="이웃의 응원등을 살펴보고 있어요."/> : currentPublic && <>
@@ -248,13 +260,13 @@ export default function FrontDoor({ state, activeMemberId, isDemo, authorized, o
       <div className="pd-simple-rule"><Mail size={19}/><p>정해진 응원 문구만 전해요. 댓글·답장·개인 대화는 열리지 않아요.</p></div>
     </div>}
 
-    {tab === 'mail' && <div id="porch-panel-mail" role="tabpanel" aria-labelledby="porch-tab-mail">
+    {tab === 'mail' && <div id="porch-panel-mail" aria-label="도착한 엽서">
       <div className="pd-mail-heading"><div><span className="pd-boundary-label"><LockKeyhole size={17}/>집 안 · 우리 가족에게 온 마음</span><h2>오늘의 응원이<br/>여기에 모였어요.</h2><p>부담 없이 펼쳐보고, 필요한 날 다시 꺼내 보세요.</p></div><img src="/porch/envelope.svg" alt=""/></div>
       {!sample && privateError && <ErrorNotice message={privateError} loading={privateLoading} onRetry={() => void loadPrivate()}/>}
       {!hasPrivateAccess ? gate : !sample && privateLoading && !privateData ? <LoadingNotice text="우리 가족에게 온 엽서를 꺼내고 있어요."/> : currentPrivate && <>
         <div className="pd-mail-toolbar"><label>받는 가족<select value={mailFilter} onChange={event => setMailFilter(event.target.value)}><option value="all">가족 전체</option>{state.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label><span>{unread > 0 ? `아직 펼치지 않은 엽서 ${unread}장` : cards.length > 0 ? '도착한 마음을 모두 펼쳐봤어요' : '응원이 도착하면 이곳에 모여요'}</span></div>
         {filteredCards.length === 0 ? <div className="pd-mail-empty"><img src="/porch/envelope.svg" alt=""/><h3>{cards.length ? '이 가족에게 온 엽서는 아직 없어요.' : '우리집 첫 엽서를 기다리고 있어요.'}</h3><p>{activeLights.length ? '켜둔 응원등 아래에 마음이 놓이면 여기에 담아둘게요.' : '응원이 필요한 날, 우리집 응원등을 켜 보세요.'}</p>{!activeLights.length && greetingAction()}</div> : <div className="pd-postcard-grid">{filteredCards.map(card => <PostcardTile key={card.id} card={card} target={targetName(card.targetId)} onClick={() => readCard(card)}/>)}</div>}
-        <p className="pd-account-note"><Users size={18}/>가족 프로필은 현재 계정에서 함께 쓰는 이름표예요. 같은 계정에서는 가족에게 온 모든 엽서를 볼 수 있어요.</p>
+        <p className="pd-account-note"><Users size={18}/>우리집에 연결된 가족은 모든 엽서를 함께 볼 수 있어요.</p>
       </>}
     </div>}
 
