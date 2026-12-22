@@ -1,0 +1,116 @@
+/* A single install action fits beside the family switcher and on the login card. */
+.mj-shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 44px;
+  padding: 0 13px 0 10px;
+  gap: 7px;
+  border-radius: 16px;
+  background: #fff0e8;
+  color: #a73219;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+}
+.mj-phone { display: inline-flex; position: relative; }
+.mj-phone svg:last-child {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  border-radius: 50%;
+  color: white;
+  background: #cc3b20;
+  border: 1px solid #fff0e8;
+  stroke-width: 3;
+}
+.mj-shortcut:focus-visible { outline: 3px solid #b63820; outline-offset: 2px; }
+.mj-shortcut:active { background: #ffdac8; }
+.ma-heading .mj-shortcut { margin-left: auto; }
+.ma-card .ma-heading:has(.mj-shortcut) { gap: 8px; flex-wrap: wrap; }
+.mj-welcome-tools { display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+.mj-welcome-tools .mj-shortcut { margin-left: auto; }
+.mj-install-help {
+  display: grid;
+  gap: 18px;
+  margin-top: 20px;
+  color: #3a2921;
+  font-size: 16px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.mj-install-icon {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  background: #fff5eb;
+  border-radius: 18px;
+}
+.mj-install-icon strong { font-size: 20px; font-weight: 850; }
+.mj-install-icon p { font-size: 14px; color: #6a5042; }
+.mj-install-help ol { margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: install-step; }
+.mj-install-help li { list-style: none; position: relative; padding-left: 38px; }
+.mj-install-help li::before {
+  counter-increment: install-step;
+  content: counter(install-step);
+  display: grid;
+  place-items: center;
+  color: #a73219;
+  background: #fff0e8;
+  font-size: 14px;
+  font-weight: 800;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  position: absolute;
+  left: 0;
+}
+.mj-install-help input { padding: 10px; width: 100%; min-width: 0; border: 1px solid #a79589; border-radius: 12px; }
+
+@media (max-width: 1150px) {
+  .mj-tools:has(.mj-shortcut) { gap: 6px; }
+  .mj-tools:has(.mj-shortcut) .mj-start span { display: none; }
+}
+@media (min-width: 861px) and (max-width: 1150px) {
+  .mj-bar-inner:has(.mj-shortcut) .mj-tabs { gap: 3px; }
+  .mj-bar-inner:has(.mj-shortcut) .mj-tabs button { padding-inline: 10px; }
+  .mj-tools .mj-shortcut-verb { display: none; }
+}
+@media (max-width: 860px) {
+  .mj-bar-inner:has(.mj-shortcut) .mj-bar-narrow > b {
+    position: static;
+    transform: none;
+    font-size: clamp(16px, 4.9vw, 20px);
+    text-align: left;
+    white-space: normal;
+  }
+  .mj-bar-inner:has(.mj-shortcut) .mj-bar-narrow > button { flex-shrink: 0; }
+  .mj-tools:has(.mj-shortcut) { gap: 3px; }
+  .mj-tools:has(.mj-shortcut) .mj-start { background: transparent; padding-inline: 5px; }
+}
+@media (max-width: 450px) {
+  .mj-shortcut { padding-inline: 9px 11px; font-size: 13px; gap: 6px; }
+  .ma-heading:has(.mj-shortcut) img { width: 36px; height: 36px; }
+  .ma-heading:has(.mj-shortcut) h3 { font-size: 20px; }
+  .mj-tools:has(.mj-start) .mj-shortcut-verb,
+  .mj-bar-inner:has(.mj-bar-narrow > b) .mj-shortcut-verb { display: none; }
+}
+@media (max-width: 400px) {
+  .ma-heading .mj-shortcut-verb { display: none; }
+  .mj-bar-inner:has(.mj-shortcut) .mj-brand { font-size: 23px; gap: 3px; }
+  .mj-bar-inner:has(.mj-shortcut) .mj-brand img { width: 34px; height: 35px; }
+}
+@media (max-width: 365px) {
+  .mj-shortcut-verb { display: none; }
+  .mj-bar-inner:has(.mj-shortcut) { width: calc(100% - 24px); }
+  .ma-card .ma-heading:has(.mj-shortcut) { gap: 4px; }
+  .ma-heading:has(.mj-shortcut) img { width: 32px; height: 32px; }
+  .ma-heading:has(.mj-shortcut) h3 { font-size: 18px; }
+}
+@media (max-width: 354px) {
+  .mj-bar-inner:has(.mj-bar-narrow > .mj-brand) .mj-tools:has(.mj-start) .mj-shortcut { padding-inline: 5px; }
+  .mj-bar-inner:has(.mj-bar-narrow > .mj-brand) .mj-tools:has(.mj-start) .mj-phone { display: none; }
+}

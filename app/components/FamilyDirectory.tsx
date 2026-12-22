@@ -8,7 +8,7 @@ import {wishTurn} from '@/lib/wishes';
 export type AppView = 'today' | 'promises' | 'schedule' | 'wallet' | 'family' | 'porch';
 export type AppSection = 'history' | 'goals' | 'rules' | 'calendar' | 'train' | 'wishes' | 'album' | 'settings' | 'money' | 'investments' | 'heart';
 export type Go = (view: AppView, section?: AppSection) => void;
-type Props = { state: FamilyState; active:string; onSelect:(id:string)=>void; onNavigate: Go; onInstall: () => void; onQuick:()=>void };
+type Props = { state: FamilyState; active:string; onSelect:(id:string)=>void; onNavigate: Go; onInstall?: () => void; onQuick:()=>void };
 export function Faces({state,active,select}:{state:FamilyState;active:string;select:(id:string)=>void}) {
  const n=state.members.length;
  return <div className="mj-faces" style={{gridTemplateColumns:'repeat('+(n<5?n:n===6?3:n<=8?4:Math.min(4,Math.ceil(n/3)))+', minmax(0,1fr))'}}>
@@ -38,7 +38,7 @@ export default function FamilyDirectory({state,active,onSelect,onNavigate:go,onI
    <button onClick={()=>go('wallet','money')}><Wallet/>용돈과 저금통<ChevronRight/></button>
    <button onClick={()=>go('wallet','investments')}><PiggyBank/>함께 모으기 · 투자 기록<ChevronRight/></button>
    <button onClick={onQuick}><Plus/>새 기록 추가<ChevronRight/></button>
-   <button onClick={onInstall}><Download/>홈 화면에 추가<ChevronRight/></button>
+   {onInstall&&<button onClick={onInstall}><Download/>홈 화면에 추가<ChevronRight/></button>}
    <a href="/brand/brand-guide.html" target="_blank" rel="noreferrer"><Sprout/>모아집 소개<ChevronRight/></a>
   </div>
  </div>

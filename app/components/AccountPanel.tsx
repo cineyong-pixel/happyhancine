@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, CircleAlert, CircleCheck, Eye, EyeOff, LogOut, Smartphone } from 'lucide-react';
 import Image from 'next/image';
 import '../account.css';
@@ -13,6 +13,7 @@ type Props = {
   ready: boolean;
   onClose: () => void;
   reloadAfterLogin?: boolean;
+  headerAction?: ReactNode;
 };
 
 type Step = Props['initial'] | 'link' | 'verifyLink' | 'verifyRecover' | 'found' | 'reset';
@@ -50,7 +51,7 @@ function PasswordField({ label, fresh = false }: { label: string; fresh?: boolea
   );
 }
 
-export default function AccountPanel({ initial, username, phoneLinked, smsReady, ready, onClose, reloadAfterLogin }: Props) {
+export default function AccountPanel({ initial, username, phoneLinked, smsReady, ready, onClose, reloadAfterLogin, headerAction }: Props) {
   const [step, setStep] = useState<Step>(initial);
   const [loginId, setLoginId] = useState('');
   const [phone, setPhone] = useState('');
@@ -173,6 +174,7 @@ export default function AccountPanel({ initial, username, phoneLinked, smsReady,
       <div className="ma-heading">
         <Image unoptimized src={`/art/${art}.webp`} width={50} height={50} alt="" />
         <h3 tabIndex={-1} aria-live="polite">{step === 'link' ? phoneAction : heading[step]}</h3>
+        {step === 'login' && headerAction}
       </div>
       {!ready && <p className="ma-note">
         계정 저장소 연결을 준비하고 있어요. 지금은 예시 가족으로 체험할 수 있고, 새로고침하면 체험 기록이 사라져요.

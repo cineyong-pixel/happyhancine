@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Home,Heart,CalendarDays,Wallet as WalletIcon,Users,Plus,ArrowUpRight,ArrowRight,ChevronRight,ChevronLeft,Check,CheckCheck,MoreHorizontal,Settings,Sun,CloudCheck,CloudOff,RefreshCw,Sprout,Gift,MessageCircle,Target,NotebookPen,Download,Menu,X,Pencil,Trash2,Calendar,Clock,Leaf,Star,Bell,CheckCircle2,DoorOpen,TrainFront,ArrowLeft} from 'lucide-react';
+import {Home,Heart,CalendarDays,Wallet as WalletIcon,Users,Plus,ArrowUpRight,ArrowRight,ChevronRight,ChevronLeft,Check,CheckCheck,MoreHorizontal,Settings,Sun,CloudCheck,CloudOff,RefreshCw,Sprout,Gift,MessageCircle,Target,NotebookPen,Menu,X,Pencil,Trash2,Calendar,Clock,Leaf,Star,Bell,CheckCircle2,DoorOpen,TrainFront,ArrowLeft} from 'lucide-react';
 import type {FamilyState,Task,Goal,FamilyEvent,Member,Wish} from '@/lib/types';
 import {makeDemoState,makeEmptyState,koreaDate,uid,pointsFor,todayTasks} from '@/lib/data';
 import {Avatar,Modal,Empty,Progress} from './Common';
@@ -13,12 +13,13 @@ import {TrainRide,type RideProps} from './TrainRide';
 import {wishTurn} from '@/lib/wishes';
 import FamilyLink from './FamilyLink';
 import AccountPanel from './AccountPanel';
+import { useAppInstall } from './AppInstall';
 import FamilyDirectory, {type AppSection} from './FamilyDirectory';
 import PromiseStory, {promiseMode, type PromiseMode} from './PromiseStory';
 import WishEditor from './WishEditor';
 import {buildWishActivities,type ActivityTask,type ActivityEvent} from '@/lib/wishes';
 type Tab='today'|'promises'|'schedule'|'wallet'|'family'|'porch';
-type Sheet={type:'account'}|{type:'profile'}|{type:'news'}|{type:'task',item?:Task,kind?:Task['kind']}|{type:'goal',item?:Goal}|{type:'progress',item:Goal}|{type:'event',item?:FamilyEvent,date?:string}|{type:'wish',item?:Wish}|{type:'start'}|{type:'quick'}|{type:'install'}|null;
+type Sheet={type:'account'}|{type:'profile'}|{type:'news'}|{type:'task',item?:Task,kind?:Task['kind']}|{type:'goal',item?:Goal}|{type:'progress',item:Goal}|{type:'event',item?:FamilyEvent,date?:string}|{type:'wish',item?:Wish}|{type:'start'}|{type:'quick'}|null;
 const BookHeartIcon=Heart;
 const NAV=[{id:'today',label:'홈',icon:Home},{id:'promises',label:'약속',icon:BookHeartIcon},{id:'wallet',label:'보상기차',icon:TrainFront},{id:'family',label:'우리집',icon:Users}] as const;
 const VALID_VIEWS:Tab[]=['today','promises','schedule','wallet','family','porch'];
@@ -38,6 +39,7 @@ function dueTasks(state:FamilyState,date:string,active='all'):ActivityTask[]{
 function wishSourceLabel(state:FamilyState,wishId?:string){return state.wishes.find(w=>w.id===wishId)?.dueDate===undefined?'부탁함 · 등록일 기준':'부탁함 연결'}
 type Account = {ready:boolean; smsReady:boolean; username?:string; phoneLinked?:boolean; id?:string};
 export default function FamilyApp({initialView='today',initialSection,previewOnly,account}:{initialView?:string;initialSection?:string;previewOnly:boolean;account?:Account}){
+ const { shortcut, guide, menuAction } = useAppInstall();
  const [browsing,setBrowsing]=useState(false);
  useEffect(()=>{
    if(!account)return;
@@ -52,7 +54,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  const [earned,setEarned]=useState<number>();
  const [calendarStart,setCalendarStart]=useState('');
  const [seen,setSeen]=useState(''),[detailId,setDetailId]=useState('');
- const scope=useRef('');const [isDemo,setDemo]=useState(true);const [loaded,setLoaded]=useState(false);const [authorized,setAuthorized]=useState(false);const [saving,setSaving]=useState(false);const [connection,setConnection]=useState<'ok'|'offline'|'preview'>('ok');const [sheet,setSheet]=useState<Sheet>(null);const [toast,setToast]=useState('');const [conf,setConf]=useState<{title:string,body:string,action:()=>Promise<void>}|null>(null);const [mobileMenu,setMobileMenu]=useState(false);const [promiseTab,setPromiseTab]=useState<PromiseMode>(()=>promiseMode(initialSection));const [installEvent,setInstallEvent]=useState<any>(null);const [today,setToday]=useState(koreaDate());
+ const scope=useRef('');const [isDemo,setDemo]=useState(true);const [loaded,setLoaded]=useState(false);const [authorized,setAuthorized]=useState(false);const [saving,setSaving]=useState(false);const [connection,setConnection]=useState<'ok'|'offline'|'preview'>('ok');const [sheet,setSheet]=useState<Sheet>(null);const [toast,setToast]=useState('');const [conf,setConf]=useState<{title:string,body:string,action:()=>Promise<void>}|null>(null);const [mobileMenu,setMobileMenu]=useState(false);const [promiseTab,setPromiseTab]=useState<PromiseMode>(()=>promiseMode(initialSection));const [today,setToday]=useState(koreaDate());
  const loadSequence=useRef(0);const version=useRef(0),savingRef=useRef(false),stateRef=useRef(state),demoRef=useRef(true),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  function notify(text:string){setToast(text);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),4200)}
  function acceptState(next:FamilyState){stateRef.current=next;setState(next);setActive(a=>a==='all'||next.members.some(m=>m.id===a)?a:'all')}
@@ -71,7 +73,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
    setSheet({type:'start'});
   }
  }}catch{setConnection('offline')}finally{setLoaded(true)}}
- useEffect(()=>{load(true);const focus=()=>{setToday(koreaDate());if(!savingRef.current)load()};window.addEventListener('focus',focus);window.addEventListener('online',focus);const timer=setInterval(focus,30000);const install=(e:Event)=>{e.preventDefault();setInstallEvent(e)};window.addEventListener('beforeinstallprompt',install);if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});return()=>{window.removeEventListener('focus',focus);window.removeEventListener('online',focus);window.removeEventListener('beforeinstallprompt',install);clearInterval(timer)}},[]);
+ useEffect(()=>{load(true);const focus=()=>{setToday(koreaDate());if(!savingRef.current)load()};window.addEventListener('focus',focus);window.addEventListener('online',focus);const timer=setInterval(focus,30000);return()=>{window.removeEventListener('focus',focus);window.removeEventListener('online',focus);clearInterval(timer)}},[]);
  async function commit(next:FamilyState,real=false,expectedVersion?:number):Promise<boolean>{if(expectedVersion!==undefined&&expectedVersion!==version.current){notify('새 기록이 들어왔어요. 내용을 확인하고 다시 저장해 주세요.');return false}if(savingRef.current){notify('저장 중이에요. 잠시만 기다려 주세요.');return false}if(!next.members.length){notify('가족은 한 명 이상이어야 해요.');return false}for(const m of next.members){if(pointsFor(next,m.id)<0){notify('이미 사용한 도토리가 있어 이 기록은 취소할 수 없어요.');return false}}if(demoRef.current&&!real){acceptState(next);return true}if(!authorized){notify('기록을 저장하려면 먼저 로그인해 주세요.');return false}savingRef.current=true;setSaving(true);try{const res=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','x-moa-family':scope.current},body:JSON.stringify({state:next,version:version.current})});if(res.status===409){savingRef.current=false;await load();notify('다른 기기에서 바뀐 기록을 가져왔어요. 다시 눌러 주세요.');return false}const json=await res.json() as {version?:number,error?:string,message?:string};if(!res.ok){if(res.status===401){setAuthorized(false);if(account?.id)window.location.reload()}if(res.status>=500)setConnection('offline');notify(json.error||json.message||'기록을 저장하지 못했어요.');return false}if(typeof json.version!=='number')throw Error('저장 결과를 확인하지 못했어요. 새로고침 후 확인해 주세요.');version.current=json.version;acceptState(next);demoRef.current=false;setDemo(false);setConnection('ok');return true}catch(err){notify(err instanceof Error?err.message:'저장되지 않았어요. 연결을 확인해 주세요.');setConnection('offline');return false}finally{savingRef.current=false;setSaving(false)}}
  function selectLocation(next:Tab,section?:AppSection){ if(next!=='schedule')setCalendarStart('');
   if(next==='family'&&section==='wishes'){next='promises';}
@@ -137,13 +139,14 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  </Modal>;
  if(account && !account.id && account.ready && !browsing) return <main className="ma-entry">
    <section className="ma-card">
-    <AccountPanel {...account} initial="login" onClose={()=>setBrowsing(true)} reloadAfterLogin={initialView==='family'&&initialSection==='settings'}/>
+    <AccountPanel {...account} initial="login" headerAction={shortcut} onClose={()=>setBrowsing(true)} reloadAfterLogin={initialView==='family'&&initialSection==='settings'}/>
     <button className="ma-link ma-demo" onClick={()=>setBrowsing(true)}>예시 가족으로 체험하기<ChevronRight size={18}/></button>
    </section>
+   {guide}
  </main>;
  if(account?.id && isDemo) return <main className="ma-entry mj-app">
    <section className="ma-card ma-first">
-    <img src="/art/logo.webp" width="68" height="68" alt="모아집"/>
+    <div className="mj-welcome-tools"><img src="/art/logo.webp" width="68" height="68" alt="모아집"/>{shortcut}</div>
     <h1>{account.username}님, 반가워요!</h1>
     {connection==='offline'?<><p>가족 기록을 불러오지 못했어요.</p><button className="ma-main" onClick={()=>load(true)}>다시 불러오기</button></>:<>
      <p>우리집을 만들거나 가족이 보내 준 초대 링크를 눌러 참여해 보세요.</p>
@@ -157,6 +160,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
      if(await commit(next,true)){switched(next.members.find(m=>m.role==='child')?.id||'all');navigate('today');notify('우리집이 생겼어요!')}
    }}/>}
    {accountModal}
+   {guide}
  </main>;
  return <div className="app-shell refined-app mj-app">
  {accountModal}
@@ -167,6 +171,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
    <div className="mj-bar-narrow">{homeName?brand:<><button aria-label="뒤로" onClick={backPage}><ChevronLeft size={27}/></button><b>{mainTitle}</b></>}</div>
    {nav}
    <div className="mj-tools">
+    {shortcut}
     {startButton}
     {saving&&<span className="mj-saver" aria-label="저장 중"><RefreshCw className="spin" size={17}/></span>}
     <button className={('mj-bell'+(hasAlerts?' has-new':'')+(tab!=='today'?' desk':'')).trim()} aria-label="가족 소식" onClick={()=>{setSeen(signature);setSheet({type:'news'})}}><Bell size={25}/></button>
@@ -182,7 +187,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  {tab==='promises'&&<PromiseStory state={state} tasks={activityState.tasks} today={today} active={active} mode={promiseTab} onMode={mode=>navigate('promises',mode==='list'?undefined:mode)} onAdd={()=>setSheet(promiseTab==='goals'?{type:'goal'}:{type:'task',kind:promiseTab==='rules'?'rule':'promise'})} calendar={<Schedule initialDate={today} state={activityState} active={active} today={today} onAdd={date=>setSheet({type:'event',date})} onEdit={openEvent}/>} onDetail={t=>setDetailId(t.id)} onToggle={toggle} saving={saving} onAddWish={()=>setSheet({type:'wish'})} onOpenWish={openWish} onSaveWish={item=>commit({...state,wishes:state.wishes.map(w=>w.id===item.id?item:w)},false,renderVersion)} renderGoal={g=><GoalCard goal={g} state={state} onEdit={()=>setSheet({type:'goal',item:g})} onProgress={()=>setSheet({type:'progress',item:g})}/>}/>}
  {tab==='schedule'&&<Schedule initialDate={calendarStart||today} state={activityState} active={active} today={today} onAdd={date=>setSheet({type:'event',date})} onEdit={openEvent}/>}
  {tab==='wallet'&&<Wallet key={walletTab} initialTab={walletTab} onStartFamily={previewOnly?undefined:()=>setSheet({type:'start'})} onEarnAcorns={id=>{switched(id);navigate('promises')}} onSchedule={date=>{setCalendarStart(date);navigate('schedule')}} onAlbum={()=>navigate('family','album')} onSelectMember={switched} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>}
- {tab==='family'&&(familyTab==='home'?<FamilyDirectory state={state} active={active} onSelect={id=>{switched(id);navigate('today')}} onQuick={()=>setSheet({type:'quick'})} onNavigate={navigate} onInstall={()=>setSheet({type:'install'})}/>:<>
+ {tab==='family'&&(familyTab==='home'?<FamilyDirectory state={state} active={active} onSelect={id=>{switched(id);navigate('today')}} onQuick={()=>setSheet({type:'quick'})} onNavigate={navigate} onInstall={menuAction}/>:<>
  {familyTab==='settings'&&account&&<button className="mj-connect" onClick={openAccount}><Users size={20}/>{account.username?'내 계정 · '+account.username:'로그인 · 회원가입'}</button>}
  {familyTab==='settings'&&!previewOnly&&<><FamilyLink expectedUserId={account?.id} authorized={authorized} isDemo={isDemo}/>{isDemo&&<button className="mj-do" onClick={()=>setSheet({type:'start'})}>우리 가족 시작하기</button>}</>}
  <Family key={familyTab} familyScope={scope.current} supabase={!!account} onSync={()=>load()} embedded onBack={()=>navigate('family')} initialTab={familyTab} state={state} activeMemberId={active} onChange={next=>commit(next,false,renderVersion)} notify={notify} isDemo={isDemo}/>
@@ -218,7 +223,7 @@ export default function FamilyApp({initialView='today',initialSection,previewOnl
  {sheet?.type==='goal'&&<GoalModal item={sheet.item} state={state} active={active} saving={saving} onClose={()=>setSheet(null)} onSave={async item=>{if(await commit({...stateRef.current,goals:stateRef.current.goals.some(g=>g.id===item.id)?stateRef.current.goals.map(g=>g.id===item.id?item:g):[...stateRef.current.goals,item]})){setSheet(null);notify('목표를 저장했어요.')}}} onDelete={sheet.item?()=>{setSheet(null);setConf({title:'이 목표를 지울까요?',body:'목표와 진행 기록이 삭제돼요.',action:async()=>{if(await commit({...stateRef.current,goals:stateRef.current.goals.filter(g=>g.id!==sheet.item?.id)})){setConf(null);setSheet(null);notify('목표를 삭제했어요.')}}});}:undefined}/>}
  {sheet?.type==='progress'&&<ProgressModal goal={sheet.item} saving={saving} onClose={()=>setSheet(null)} onSave={async value=>{if(await commit({...stateRef.current,goals:stateRef.current.goals.map(g=>g.id===sheet.item.id?{...g,current:value}:g)})){setSheet(null);notify(value>=sheet.item.target?'우리의 목표를 이뤘어요! 🎉':'목표에 한 걸음 더 가까워졌어요.')}}}/>}
  {sheet?.type==='event'&&<EventModal item={sheet.item} date={sheet.date||today} state={state} active={active} saving={saving} onClose={()=>setSheet(null)} onSave={async item=>{if(await commit({...stateRef.current,events:stateRef.current.events.some(e=>e.id===item.id)?stateRef.current.events.map(e=>e.id===item.id?item:e):[...stateRef.current.events,item]})){setSheet(null);notify('일정을 저장했어요.')}}} onDelete={sheet.item?()=>{setSheet(null);setConf({title:'이 일정을 지울까요?',body:'가족 달력에서 이 일정이 삭제돼요.',action:async()=>{if(await commit({...stateRef.current,events:stateRef.current.events.filter(e=>e.id!==sheet.item?.id)})){setConf(null);setSheet(null);notify('일정을 삭제했어요.')}}});}:undefined}/>}
- {sheet?.type==='install'&&<Modal title="우리집을 홈 화면에" subtitle="모아집을 앱처럼 더 빠르게 열어보세요." onClose={()=>setSheet(null)}><div className="install-hero"><img src="/icon-192.png" width="88" alt="모아집 앱 아이콘"/><div><h3>모아집</h3><p>다정한 우리 가족 앱</p></div></div>{installEvent&&<button className="button primary full" onClick={async()=>{await installEvent.prompt();setInstallEvent(null)}}>모아집 설치하기<Download size={17}/></button>}<div className="help-steps"><p><strong>아이폰 · Safari</strong><br/>공유 버튼 → ‘홈 화면에 추가’를 선택해 주세요.</p><p><strong>안드로이드 · Chrome</strong><br/>오른쪽 위 메뉴 → ‘홈 화면에 추가’ 또는 ‘앱 설치’를 선택해 주세요.</p><p><strong>컴퓨터</strong><br/>브라우저 즐겨찾기에 추가하면 편해요.</p><small>웹앱으로 실행되며, 로그인과 인터넷 연결이 필요해요. 메뉴 이름은 브라우저에 따라 다를 수 있어요.</small></div></Modal>}
+ {guide}
  {conf&&<Modal title={conf.title} subtitle={conf.body} onClose={()=>setConf(null)}><div className="form-actions"><button className="button secondary" onClick={()=>setConf(null)}>취소</button><button className="button danger" disabled={saving} onClick={conf.action}>삭제하기</button></div></Modal>}
  </div>
 }
