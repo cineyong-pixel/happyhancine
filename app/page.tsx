@@ -11,8 +11,17 @@ export default async function Home({searchParams}:{searchParams:Promise<{view?:s
   const initial = { initialView:params.view, initialSection:params.section };
   if (env.DB) return <FamilyApp {...initial} previewOnly={false}/>;
   const raw = cookieToken((await headers()).get('cookie'),'session');
-  let ready = databaseConfigured();
-  const user = await currentSession(raw).catch(() => { ready=false; return null; });
+  const ready = databaseConfigured();
+  const user = await currentSession(raw).catch(() => undefined);
+  if (user === undefined || (raw && !ready)) {
+    return <main className="ma-entry">
+      <section className="ma-card ma-first" role="alert">
+        <h1>계정을 확인하지 못했어요</h1>
+        <p>잠시 후 다시 연결해 주세요. 로그인한 우리집이 확인되면 기록을 불러올게요.</p>
+        <a className="ma-main" href="?retry=1">다시 연결하기</a>
+      </section>
+    </main>;
+  }
   const account = {
     ready, smsReady:smsConfigured(), username:user?.username,
     phoneLinked:user?.phoneLinked, id:user?.id,

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, CircleAlert, CircleCheck, Eye, EyeOff, LogOut, Smartphone } from 'lucide-react';
+import Image from 'next/image';
 import '../account.css';
 
 type Props = {
@@ -168,7 +169,7 @@ export default function AccountPanel({ initial, username, phoneLinked, smsReady,
   return (
     <div ref={root} className="ma-panel">
       <div className="ma-heading">
-        <img src={`/art/${art}.webp`} width="50" height="50" alt="" />
+        <Image unoptimized src={`/art/${art}.webp`} width={50} height={50} alt="" />
         <h3 tabIndex={-1} aria-live="polite">{step === 'link' ? phoneAction : heading[step]}</h3>
       </div>
       {!ready && <p className="ma-note">
