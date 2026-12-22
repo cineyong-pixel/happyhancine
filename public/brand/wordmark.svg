@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 325 110" role="img" aria-label="모아집 워드마크" ><g transform="translate(0 0) scale(.84)"><path d="M85 35V23a5 5 0 0 1 10 0v21" fill="#66856C"/>
+<path d="M19 58 55 27q9-8 18 0l36 31q6 5 2 11-2 3-8 3h-4v28q0 15-15 15H44q-15 0-15-15V72h-4q-6 0-8-4-3-5 2-10Z" fill="#ED7855"/>
+<path d="M27 63 59 36q5-4 10 0l32 27" fill="none" stroke="#F49C80" stroke-width="4" stroke-linecap="round"/>
+<circle cx="49" cy="79" r="3.5" fill="#31413B"/><circle cx="79" cy="79" r="3.5" fill="#31413B"/>
+<ellipse cx="41" cy="88" rx="6" ry="3.5" fill="#F7B19A"/><ellipse cx="87" cy="88" rx="6" ry="3.5" fill="#F7B19A"/>
+<path d="M56 91q8 10 16 0" fill="none" stroke="#31413B" stroke-width="3" stroke-linecap="round"/>
+<path d="M106 14c-5-6-13 1-8 7l8 7 8-7c5-6-3-13-8-7Z" fill="#66856C"/></g><g transform="translate(118 83) scale(.065 -.065)" fill="#31413B"><path d="M657 664V420H260V664ZM129 769V314H393V127H41V19H880V127H525V314H788V769Z" transform="translate(0 0)"/><path d="M289 774C148 774 45 646 45 443C45 240 148 111 289 111C429 111 532 240 532 443C532 646 429 774 289 774ZM289 653C357 653 404 580 404 443C404 305 357 232 289 232C220 232 173 305 173 443C173 580 220 653 289 653ZM632 837V-89H766V379H900V488H766V837Z" transform="translate(936 0)"/><path d="M677 837V335H810V837ZM195 295V-79H810V295H678V211H326V295ZM326 109H678V28H326ZM80 788V683H264C257 579 190 477 44 434L110 330C219 363 294 432 335 519C376 439 449 376 553 346L619 449C477 490 409 586 402 683H584V788Z" transform="translate(1872 0)"/></g></svg>
